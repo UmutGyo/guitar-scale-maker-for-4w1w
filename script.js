@@ -1,0 +1,384 @@
+"use strict";
+const NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const OPEN = [64,59,55,50,45,40];            // E4 B3 G3 D3 A2 E2
+const INLAY = [3,5,7,9,12,15,17,19,21], NF = 22;
+const COLORS = [["#FF2A2A","Parlak Kırmızı"],["#881337","Koyu Bordo"],["#FF7A00","Canlı Turuncu"],["#FFE600","Parlak Sarı"],["#A16207","Hardal / Kahve"],["#84CC16","Fıstık Yeşili"],["#059669","Koyu Zümrüt"],["#00E5FF","Neon Turkuaz"],["#2563EB","Kobalt Mavi"],["#6D28D9","Koyu Mor"],["#D946EF","Eflatun"],["#FF007F","Fuşya"],["#94A3B8","Gümüş Gri"],["#FFFFFF","Beyaz"]];
+const MODES = [["split","Yarım Boya"],["mix","Karışım"],["overwrite","Üstüne Yaz"],["ring","Halka"]];
+const $ = s => document.querySelector(s);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+/* ---------- renk yardımcıları ---------- */
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+const hex = a => "#" + a.map(v => Math.round(v).toString(16).padStart(2,"0")).join("");
+const lum = h => { const [r,g,b] = rgb(h); return .299*r + .587*g + .114*b; };
+const textOn = (...c) => c.reduce((a,h) => a + lum(h), 0) / c.length > 155 ? "#111" : "#fff";
+function mixColors(c1, c2) {
+  const [r,g,b] = rgb(c1).map((v,i) => (v + rgb(c2)[i]) >> 1);
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn;
+  if (!d) return hex([r,g,b]);                                // gri: canlandırma yok
+  let h = mx === r ? ((g-b)/d + 6) % 6 : mx === g ? (b-r)/d + 2 : (r-g)/d + 4;
+  const s = Math.min(1, d/mx*1.12), v = Math.min(255, mx*1.15);
+  const f = n => { const k = (n + h) % 6; return v * (1 - s * Math.max(0, Math.min(k, 4-k, 1))); };
+  return hex([f(5), f(3), f(1)]);
+}
+const noteName = (m, oct) => NOTES[m % 12] + (oct ? Math.floor(m/12) - 1 : "");
+
+/* ---------- tahta verisi + geri al ---------- */
+class Board {
+  constructor() { this.notes = {}; this.rings = {}; this.undoS = []; this.redoS = []; }
+  snap() { return clone({ n: this.notes, r: this.rings }); }
+  save() { this.undoS.push(this.snap()); if (this.undoS.length > 50) this.undoS.shift(); this.redoS = []; }
+  restore(s) { this.notes = s.n; this.rings = s.r; }
+  undo() { if (this.undoS.length) { this.redoS.push(this.snap()); this.restore(this.undoS.pop()); } }
+  redo() { if (this.redoS.length) { this.undoS.push(this.snap()); this.restore(this.redoS.pop()); } }
+  has() { return Object.keys(this.notes).length + Object.keys(this.rings).length > 0; }
+  data() { return clone({ notes: this.notes, rings: this.rings }); }
+  set(d, push) { if (push) this.save(); this.notes = clone(d.notes || {}); this.rings = clone(d.rings || {}); }
+  clear() { if (this.has()) { this.save(); this.notes = {}; this.rings = {}; } }
+}
+// Hücreye boyama moduna göre renk uygular: değer = [sol, sağ]
+function applyColor(target, key, col, mode) {
+  if (!target[key] || mode === "overwrite" || mode === "ring") { target[key] = [col, col]; return; }
+  const [l, r] = target[key];
+  if (mode === "split") target[key] = [l, col];
+  else { const base = l === r ? l : mixColors(l, r); const m = base !== col ? mixColors(base, col) : col; target[key] = [m, m]; }
+}
+
+/* ---------- uygulama durumu ---------- */
+const S = { color: "#FF2A2A", mode: "split", eraser: false, oct: true, hover: null,
+  scales: [], current: null, cmp: null,
+  shift: { off: -1, col: "#00E5FF", chg: true, keep: false } };
+const B = new Board(), C = new Board();
+const cvMain = $("#fb"), cvCmp = $("#fb2");
+
+/* ---------- çizim ---------- */
+function metrics(w, h) {
+  const left = 16, labelW = 50, headH = 34, top = 12;
+  const x0 = left + labelW, colW = (w - x0 - 16) / (NF + 1);
+  const rowH = Math.min((h - top - headH - 16) / 6, Math.max(38, colW * 1.15));
+  const headTop = Math.max(top, (h - (headH + rowH*6)) / 2);
+  return { left, labelW, headH, x0, colW, rowH, headTop, sTop: headTop + headH, r: Math.min(colW*.4, rowH*.37, 22) };
+}
+const center = (s, f, m) => ({ x: m.x0 + (f+.5)*m.colW, y: m.sTop + (s+.5)*m.rowH });
+
+function draw(cv, board, hover, dpr = devicePixelRatio || 1) {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w*dpr; cv.height = h*dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const m = metrics(w, h), r = m.r, font = (sz) => `700 ${sz}px "Segoe UI",system-ui,sans-serif`;
+  g.fillStyle = "#08080A"; g.fillRect(0, 0, w, h);
+  g.textAlign = "center"; g.textBaseline = "middle";
+
+  g.font = font(13); g.fillStyle = "#E5E7EB";
+  for (let f = 0; f <= NF; f++) g.fillText(f, m.x0 + (f+.5)*m.colW, m.headTop + m.headH/2);
+
+  for (let f = 0; f <= NF+1; f++) {                          // perde çizgileri
+    const x = m.x0 + f*m.colW;
+    g.strokeStyle = f === 1 ? "#6B7280" : "#38383D"; g.lineWidth = f === 1 ? 2.4 : 1.3;
+    g.beginPath(); g.moveTo(x, m.sTop + m.rowH*.25); g.lineTo(x, m.sTop + m.rowH*5.75); g.stroke();
+  }
+  for (let s = 0; s < 6; s++) {                              // teller + tel adları
+    const y = m.sTop + (s+.5)*m.rowH;
+    g.strokeStyle = "#52525B"; g.lineWidth = 1.4 + s*.55;
+    g.beginPath(); g.moveTo(m.x0, y); g.lineTo(m.x0 + (NF+1)*m.colW, y); g.stroke();
+    g.font = font(13); g.fillStyle = "#F3F4F6"; g.fillText(noteName(OPEN[s], true), m.left + (m.labelW-8)/2, y);
+  }
+  g.fillStyle = "#E5E7EB";                                    // pozisyon noktaları
+  INLAY.forEach(f => { g.beginPath(); g.arc(m.x0 + (f+.5)*m.colW, m.sTop + 3*m.rowH, Math.min(r*.6, 11), 0, 7); g.fill(); });
+
+  g.font = font(Math.max(9, Math.round(r*.7)));
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= NF; f++) {
+    const key = s + "," + f, c = center(s, f, m), cell = board.notes[key], ring = board.rings[key];
+    const hov = hover === key && board === B;
+    const circle = () => { g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI*2); };
+    if (ring) { g.strokeStyle = ring; g.lineWidth = 2.5; g.beginPath(); g.arc(c.x, c.y, r+3.6, 0, 7); g.stroke(); }
+    else if (hov && S.mode === "ring" && !S.eraser) {
+      g.strokeStyle = S.color + "AA"; g.lineWidth = 2; g.setLineDash([4,3]);
+      g.beginPath(); g.arc(c.x, c.y, r+3.6, 0, 7); g.stroke(); g.setLineDash([]);
+    }
+    let txt = "#E4E4E7", border = "#2F2F36", bw = 1;
+    if (cell) {
+      const [l, rr] = cell;
+      if (l === rr) { g.fillStyle = l; circle(); g.fill(); txt = textOn(l); border = l; }
+      else {
+        g.fillStyle = l; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, r, Math.PI/2, Math.PI*1.5); g.fill();
+        g.fillStyle = rr; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, r, -Math.PI/2, Math.PI/2); g.fill();
+        txt = textOn(l, rr); border = "#E4E4E7";
+      }
+      bw = 1.6;
+    } else { g.fillStyle = hov ? "#2D2D34" : "#1F1F23"; circle(); g.fill(); }
+    g.lineWidth = hov && (S.eraser || S.mode !== "ring") ? 2.2 : bw;
+    g.strokeStyle = hov && (S.eraser || S.mode !== "ring") ? (S.eraser ? "#EF4444" : S.color) : border;
+    circle(); g.stroke();
+    g.fillStyle = txt; g.fillText(noteName(OPEN[s] + f, S.oct), c.x, c.y + 1);
+  }
+}
+const redraw = () => { draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(cvCmp, C, null); };
+
+/* ---------- fare ---------- */
+function hit(e) {
+  const rc = cvMain.getBoundingClientRect(), m = metrics(rc.width, rc.height), x = e.clientX - rc.left, y = e.clientY - rc.top;
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= NF; f++) {
+    const c = center(s, f, m);
+    if ((x-c.x)**2 + (y-c.y)**2 <= (m.r*1.22)**2) return s + "," + f;
+  }
+  return null;
+}
+cvMain.addEventListener("mousemove", e => { const k = hit(e); if (k !== S.hover) { S.hover = k; cvMain.style.cursor = k ? "pointer" : "default"; redraw(); } });
+cvMain.addEventListener("mouseleave", () => { S.hover = null; redraw(); });
+cvMain.addEventListener("contextmenu", e => e.preventDefault());
+cvMain.addEventListener("mousedown", e => {
+  const k = hit(e); if (!k) return;
+  if (e.button === 2 || (e.button === 0 && S.eraser)) {
+    if (e.button === 2 && S.mode === "ring" && !S.eraser && B.rings[k]) { B.save(); delete B.rings[k]; }
+    else if (B.notes[k] || B.rings[k]) { B.save(); delete B.notes[k]; delete B.rings[k]; }
+  } else if (e.button === 0) {
+    B.save();
+    if (S.mode === "ring") { if (B.rings[k] === S.color) delete B.rings[k]; else B.rings[k] = S.color; }
+    else applyColor(B.notes, k, S.color, S.mode);
+  }
+  persist(); redraw();
+});
+
+/* ---------- araçlar ---------- */
+function paintByName(map, clearPrev) {
+  B.save();
+  if (clearPrev) { B.notes = {}; B.rings = {}; }
+  OPEN.forEach((open, s) => { for (let f = 0; f <= NF; f++) {
+    const col = map[NOTES[(open + f) % 12]];
+    if (!col) continue;
+    if (clearPrev) B.notes[s+","+f] = [col, col]; else applyColor(B.notes, s+","+f, col, S.mode);
+  }});
+}
+function shiftNotes(off, newCol, keep) {
+  if (!B.has()) return;
+  B.save();
+  const notes = keep ? clone(B.notes) : {}, rings = keep ? clone(B.rings) : {};
+  for (const [k, v] of Object.entries(B.notes)) {
+    const [s, f] = k.split(",").map(Number), t = f + off;
+    if (t < 0 || t > NF) continue;
+    const tk = s + "," + t;
+    if (newCol) applyColor(notes, tk, newCol, S.mode);
+    else if (notes[tk]) applyColor(notes, tk, v[0], S.mode); else notes[tk] = v.slice();
+  }
+  for (const [k, v] of Object.entries(B.rings)) {
+    const [s, f] = k.split(",").map(Number), t = f + off;
+    if (t >= 0 && t <= NF) rings[s + "," + t] = v;
+  }
+  B.notes = notes; B.rings = rings;
+}
+
+/* ---------- araç çubuğu ---------- */
+COLORS.forEach(([c, n]) => {
+  const b = document.createElement("button");
+  b.className = "sw"; b.title = n; b.style.background = c; b.dataset.c = c;
+  b.onclick = () => setColor(c);
+  $("#swatches").append(b);
+});
+function setColor(c) {
+  S.color = c.toUpperCase(); S.eraser = false;
+  $("#eraser").textContent = "Silgi: Kapalı"; $("#eraser").style.background = "";
+  document.querySelectorAll(".sw").forEach(b => b.classList.toggle("on", b.dataset.c === S.color));
+  persist(); redraw();
+}
+$("#customColor").oninput = e => setColor(e.target.value);
+function setMode(m) {
+  S.mode = m;
+  const c = { split: "#0284C7", mix: "#7C3AED", ring: "#DB2777" }[m] || "";
+  Object.assign($("#mode").style, { background: c, borderColor: c });
+  $("#mode").textContent = "Mod: " + MODES.find(x => x[0] === m)[1];
+}
+$("#mode").onclick = () => { setMode(MODES[(MODES.findIndex(x => x[0] === S.mode) + 1) % 4][0]); persist(); redraw(); };
+$("#eraser").onclick = () => {
+  S.eraser = !S.eraser;
+  $("#eraser").textContent = "Silgi: " + (S.eraser ? "AÇIK" : "Kapalı");
+  $("#eraser").style.background = S.eraser ? "#DC2626" : "";
+  redraw();
+};
+$("#oct").onchange = e => { S.oct = e.target.checked; persist(); redraw(); };
+$("#undo").onclick = () => { B.undo(); persist(); redraw(); };
+$("#redo").onclick = () => { B.redo(); persist(); redraw(); };
+$("#clear").onclick = () => { B.clear(); persist(); redraw(); };
+document.addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.target.matches("input")) return;
+  if (e.key === "z") { e.preventDefault(); $("#undo").click(); }
+  if (e.key === "y") { e.preventDefault(); $("#redo").click(); }
+});
+addEventListener("resize", redraw);
+
+/* ---------- nota boya / hazır gam penceresi ---------- */
+const dp = $("#dlgPaint"), dpColors = {}, dpChecks = {};
+NOTES.forEach(n => {
+  const d = document.createElement("div"), cb = document.createElement("input"), col = document.createElement("input");
+  cb.type = "checkbox"; col.type = "color"; col.value = "#ff2a2a"; dpChecks[n] = cb; dpColors[n] = col;
+  col.oninput = () => cb.checked = true;
+  const l = document.createElement("label"); l.className = "chk"; l.append(cb, n);
+  d.append(l, col); $("#dpGrid").append(d);
+});
+let dpSave = false;
+function openPainter(save) {
+  dpSave = save;
+  $("#dpTitle").textContent = save ? "Hazır Gam Ekle (Nota Seçimi)" : "Notaları Klavyede Boya";
+  $("#dpName").hidden = !save; $("#dpClearRow").hidden = save;
+  $("#dpOk").textContent = save ? "Listeye Kaydet" : "Klavyeye Uygula";
+  $("#dpName").value = save ? $("#name").value.trim() : "";
+  Object.values(dpColors).forEach(c => c.value = S.color.toLowerCase());
+  dp.showModal();
+}
+$("#dpSame").onclick = () => {
+  const any = Object.values(dpChecks).some(c => c.checked);
+  NOTES.forEach(n => { if (!any || dpChecks[n].checked) dpColors[n].value = $("#dpSameColor").value; });
+};
+$("#dpNone").onclick = () => Object.values(dpChecks).forEach(c => c.checked = false);
+dp.addEventListener("close", () => {
+  if (dp.returnValue !== "ok") return;
+  const map = {}; NOTES.forEach(n => { if (dpChecks[n].checked) map[n] = dpColors[n].value.toUpperCase(); });
+  if (dpSave) {
+    const name = $("#dpName").value.trim();
+    if (!name) return alert("Lütfen hazır gam için bir isim yaz.");
+    if (!Object.keys(map).length) return alert("Lütfen en az bir nota işaretle.");
+    paintByName(map, true); storeScale(name);
+  } else if (Object.keys(map).length || $("#dpClear").checked) paintByName(map, $("#dpClear").checked);
+  persist(); redraw();
+});
+$("#preset").onclick = () => openPainter(true);
+$("#notePaint").onclick = () => openPainter(false);
+
+/* ---------- perde kaydırma penceresi ---------- */
+$("#shift").onclick = () => {
+  if (!B.has()) return alert("Kaydırmak için önce klavyeye birkaç nota çiz.");
+  $("#shOff").value = S.shift.off; $("#shCol").value = S.shift.col.toLowerCase();
+  $("#shChg").checked = S.shift.chg; $("#shKeep").checked = S.shift.keep;
+  $("#dlgShift").showModal();
+};
+$("#dlgShift").addEventListener("close", e => {
+  if (e.target.returnValue !== "ok") return;
+  S.shift = { off: +$("#shOff").value || 0, col: $("#shCol").value.toUpperCase(), chg: $("#shChg").checked, keep: $("#shKeep").checked };
+  shiftNotes(S.shift.off, S.shift.chg ? S.shift.col : null, S.shift.keep);
+  persist(); redraw();
+});
+
+/* ---------- kayıtlı gamlar ---------- */
+const find = n => S.scales.find(s => s.name === n);
+function setCurrent(n) {
+  S.current = n; $("#name").value = n || "";
+  $("#capMain").textContent = n ? "Aktif Çalışma Alanı: " + n : "Aktif Çalışma Alanı (Yeni Gam)";
+  renderList();
+}
+function storeScale(name) {
+  const d = B.data(), ex = find(name);
+  if (ex) ex.data = d; else S.scales.push({ name, data: d });
+  setCurrent(name); persist();
+}
+function renderList() {
+  const q = $("#search").value.trim().toLowerCase(), ul = $("#list"); ul.innerHTML = "";
+  let dragged = null;
+  S.scales.filter(s => !q || s.name.toLowerCase().includes(q)).forEach(s => {
+    const li = document.createElement("li");
+    li.textContent = s.name; li.draggable = !q; li.className = s.name === S.current ? "sel" : "";
+    li.onclick = () => { setCurrent(s.name); B.set(s.data, true); persist(); redraw(); };
+    li.ondblclick = renameScale;
+    li.ondragstart = () => dragged = s;
+    li.ondragover = e => { e.preventDefault(); li.classList.add("over"); };
+    li.ondragleave = () => li.classList.remove("over");
+    li.ondrop = () => {
+      if (!dragged || dragged === s) return;
+      S.scales.splice(S.scales.indexOf(dragged), 1);
+      S.scales.splice(S.scales.indexOf(s), 0, dragged);
+      persist(); renderList();
+    };
+    ul.append(li);
+  });
+}
+$("#search").oninput = renderList;
+$("#save").onclick = () => {
+  const n = $("#name").value.trim();
+  if (!n) { alert("Lütfen kaydetmek için bir gam adı yaz."); return $("#name").focus(); }
+  storeScale(n);
+};
+$("#name").onkeydown = e => e.key === "Enter" && $("#save").click();
+$("#new").onclick = () => { B.clear(); setCurrent(null); persist(); redraw(); $("#name").focus(); };
+function renameScale() {
+  const s = find(S.current); if (!s) return alert("Yeniden adlandırmak için listeden bir gam seç.");
+  const n = (prompt("Yeni gam adı:", s.name) || "").trim();
+  if (!n || n === s.name) return;
+  if (find(n)) return alert(`'${n}' adında bir gam zaten kayıtlı.`);
+  if (S.cmp === s.name) { S.cmp = n; $("#capCmp").textContent = "Karşılaştırılan Gam: " + n; }
+  s.name = n; setCurrent(n); persist();
+}
+$("#rename").onclick = renameScale;
+$("#del").onclick = () => {
+  const s = find(S.current); if (!s) return alert("Silmek için listeden bir gam seç.");
+  if (!confirm(`'${s.name}' gamını listeden silmek istediğine emin misin?`)) return;
+  S.scales.splice(S.scales.indexOf(s), 1);
+  if (S.cmp === s.name) closeCompare();
+  setCurrent(null); persist();
+};
+$("#export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S.scales, null, 2)], { type: "application/json" }));
+  a.download = "kayitli_gamlar.json"; a.click(); URL.revokeObjectURL(a.href);
+};
+$("#import").onclick = () => $("#importFile").click();
+$("#importFile").onchange = async e => {
+  try {
+    const arr = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(arr)) throw 0;
+    arr.forEach(x => { if (x.name && x.data) { const ex = find(x.name); ex ? ex.data = x.data : S.scales.push(x); } });
+    persist(); renderList();
+  } catch { alert("Geçersiz yedek dosyası."); }
+  e.target.value = "";
+};
+
+/* ---------- karşılaştırma ---------- */
+$("#compare").onclick = () => {
+  if (!S.scales.length) return alert("Karşılaştırma için önce en az bir gam kaydetmelisin.");
+  const list = S.scales.map((s, i) => `${i+1}) ${s.name}`).join("\n");
+  const i = parseInt(prompt("Hangi gamla karşılaştırılsın? Numara yaz:\n\n" + list), 10) - 1;
+  if (S.scales[i]) showCompare(S.scales[i].name);
+};
+function showCompare(name) {
+  const s = find(name); if (!s) return;
+  S.cmp = name; C.set(s.data); $("#capCmp").textContent = "Karşılaştırılan Gam: " + name;
+  $("#cmpBox").hidden = false; persist(); redraw();
+}
+function closeCompare() { S.cmp = null; $("#cmpBox").hidden = true; persist(); }
+$("#cmpClose").onclick = closeCompare;
+
+/* ---------- PNG ---------- */
+$("#png").onclick = () => {
+  const parts = [cvMain, ...($("#cmpBox").hidden ? [] : [cvCmp])].map((cv, i) => {
+    const t = document.createElement("canvas");
+    t.style.cssText = `position:fixed;left:-9999px;width:${cv.clientWidth}px;height:${cv.clientHeight}px`;
+    document.body.append(t); draw(t, i ? C : B, null, 2); t.remove(); return t;
+  });
+  const out = document.createElement("canvas"), gap = 24;
+  out.width = Math.max(...parts.map(p => p.width));
+  out.height = parts.reduce((a, p) => a + p.height, 0) + gap * (parts.length - 1);
+  const g = out.getContext("2d"); g.fillStyle = "#08080A"; g.fillRect(0, 0, out.width, out.height);
+  let y = 0; parts.forEach(p => { g.drawImage(p, 0, y); y += p.height + gap; });
+  const a = document.createElement("a");
+  a.href = out.toDataURL("image/png"); a.download = (S.current || "gam_deseni") + ".png"; a.click();
+};
+
+/* ---------- kalıcılık (localStorage) ---------- */
+function persist() {
+  try {
+    localStorage.setItem("gam.scales", JSON.stringify(S.scales));
+    localStorage.setItem("gam.settings", JSON.stringify({
+      color: S.color, mode: S.mode, oct: S.oct, shift: S.shift, current: S.current, cmp: S.cmp, board: B.data(), input: $("#name").value }));
+  } catch {}
+}
+(function init() {
+  let set = {};
+  try { S.scales = JSON.parse(localStorage.getItem("gam.scales")) || []; set = JSON.parse(localStorage.getItem("gam.settings")) || {}; } catch {}
+  S.oct = set.oct !== false; $("#oct").checked = S.oct;
+  if (set.shift) S.shift = set.shift;
+  setMode(MODES.some(m => m[0] === set.mode) ? set.mode : "split");
+  if (set.board) B.set(set.board);
+  setColor(set.color || "#FF2A2A");
+  setCurrent(set.current && find(set.current) ? set.current : null);
+  if (set.input) $("#name").value = set.input;
+  if (set.cmp) showCompare(set.cmp);
+  redraw();
+})();

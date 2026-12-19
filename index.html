@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gitar Gam Stüdyosu</title>
-<link rel="stylesheet" href="style.css?v=5">
-<link rel="stylesheet" href="scale.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="scale.css?v=6">
 </head>
 <body>
 <div id="login">
@@ -40,7 +40,24 @@
       <b class="lp-title">📚 Kayıtlı Gamlar</b>
       <input id="name" placeholder="Gam adı (örn: La Minör)">
       <div class="bar"><button id="save" class="on">💾 Kaydet</button><button id="new">Yeni</button><button id="preset">＋ Hazır Gam</button></div>
-      <input id="search" type="search" placeholder="🔍 Gam ara...">
+      <div class="row"><input id="search" type="search" placeholder="🔍 Gam ara..." style="flex:1;min-width:0"><button id="fbtn" title="Detaylı filtre">🔎 Filtre</button></div>
+      <select id="sortSel" title="Sıralama">
+        <option value="manual">↕ Manuel (sürükle)</option><option value="az">A → Z</option><option value="za">Z → A</option>
+        <option value="new">Son değiştirilen</option><option value="old">En eski</option>
+        <option value="many">Çok nota çeşidi</option><option value="few">Az nota çeşidi</option>
+      </select>
+      <div id="fpanel" hidden>
+        <div class="fp-h">Notalar <span class="grow"></span>
+          <label class="chk"><input type="radio" name="nmode" value="all"> Hepsi</label>
+          <label class="chk"><input type="radio" name="nmode" value="any"> Herhangi</label></div>
+        <div id="fNotes" class="chips"></div>
+        <div class="fp-h">Renk</div><div id="fColors" class="chips"></div>
+        <div class="fp-h">Nota çeşidi sayısı</div>
+        <div class="row"><input id="fMin" type="number" min="0" max="12" placeholder="en az"><input id="fMax" type="number" min="0" max="12" placeholder="en çok"></div>
+        <div class="fp-h">Ekleyen</div><select id="fBy"><option value="">Hepsi</option></select>
+        <div class="row"><label class="chk grow"><input type="checkbox" id="fCase"> Aa büyük/küçük duyarlı</label><button id="fReset" class="mini-btn">Temizle</button></div>
+      </div>
+      <div class="row"><span id="listCount" class="grow hint"></span><button id="pinOrder" class="mini-btn" hidden title="Gösterilen sırayı herkes için kalıcı yap">📌 Sırayı kaydet</button></div>
       <ul id="gList" title="Sürükleyerek sırala • Çift tıkla adlandır"></ul>
       <div class="bar"><button id="rename">Adlandır</button><button id="del" class="danger">Sil</button><button id="export">Yedekle</button><button id="import">İçe Aktar</button>
       <input id="importFile" type="file" accept=".json" hidden></div>
@@ -63,7 +80,9 @@
     <button id="clear">Temizle</button>
     <button id="compare">Karşılaştır</button>
     <label class="chk"><input type="checkbox" id="oct" checked> Oktavlar</label>
-    <button id="png" class="on">PNG Kaydet</button>
+    <button id="png" class="on" title="Aktif deseni PNG olarak kaydet">PNG Kaydet</button>
+    <button id="pngBatch" title="Seçilen gamları tek tek PNG olarak kaydet">Toplu PNG</button>
+    <button id="pngCollage" title="Seçilen gamlardan tek görsel (kolaj) yap">Kolaj</button>
   </div>
 
   <main id="stage">
@@ -128,8 +147,9 @@
   </div>
 </dialog>
 
-<script src="ui.js?v=5"></script>
-<script src="script.js?v=5"></script>
-<script type="module" src="cloud.js?v=5"></script>
+<script src="ui.js?v=6"></script>
+<script src="script.js?v=6"></script>
+<script src="png.js?v=6"></script>
+<script type="module" src="cloud.js?v=6"></script>
 </body>
 </html>

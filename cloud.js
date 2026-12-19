@@ -39,7 +39,7 @@ onAuthStateChanged(auth, u => {
   if (!u) return window.dispatchEvent(new CustomEvent("scales", { detail: [] }));
   unsub = onSnapshot(collection(db, COL), snap => {
     const arr = snap.docs.map(d => { const x = d.data(); let data = {}; try { data = JSON.parse(x.data); } catch {}
-      return { id: d.id, name: x.name || "", order: x.order ?? 1e9, data }; })
+      return { id: d.id, name: x.name || "", order: x.order ?? 1e9, by: x.by || "", t: x.t || 0, data }; })
       .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "tr"));
     window.dispatchEvent(new CustomEvent("scales", { detail: arr }));
   }, e => alert("Gamlar okunamadı: " + e.message + (e.code === "permission-denied" ? "\nFirestore kurallarına gam_scales için izin eklemelisin." : "")));

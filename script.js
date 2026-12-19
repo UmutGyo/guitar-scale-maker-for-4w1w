@@ -62,8 +62,8 @@ function metrics(w, h) {
 }
 const center = (s, f, m) => ({ x: m.x0 + (f+.5)*m.colW, y: m.sTop + (s+.5)*m.rowH });
 
-function draw(cv, board, hover, dpr = devicePixelRatio || 1) {
-  const w = cv.clientWidth, h = cv.clientHeight;
+function draw(cv, board, hover, dpr = devicePixelRatio || 1, size = null) {
+  const w = size ? size.w : cv.clientWidth, h = size ? size.h : cv.clientHeight;
   if (w < 200 || h < 100) return;                 // gizliyken (giriş ekranı) çizme
   cv.width = w*dpr; cv.height = h*dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
@@ -276,12 +276,59 @@ function storeScale(name) {
   if (s) s.data = d; else { s = { id: Cloud.newId(), name, order: nextOrder(), data: d }; S.scales.push(s); }
   Cloud.save(s); setCurrent(name); persist();
 }
+/* ---------- liste: sıralama + detaylı filtre ---------- */
+const F = Object.assign({ notes: [], colors: [], mode: "all", min: "", max: "", by: "", cs: false, sort: "manual", open: false },
+  (() => { try { return JSON.parse(localStorage.getItem("gam.listUI")) || {}; } catch { return {}; } })());
+const saveUI = () => { try { localStorage.setItem("gam.listUI", JSON.stringify(F)); } catch {} };
+const trLower = x => x.toLocaleLowerCase("tr");
+function scaleInfo(s) {
+  const ns = new Set(), cs = new Set();
+  for (const [k, v] of Object.entries(s.data?.notes || {})) {
+    const [st, f] = k.split(",").map(Number); ns.add(NOTES[(OPEN[st] + f) % 12]); v.forEach(c => cs.add(c.toUpperCase()));
+  }
+  for (const c of Object.values(s.data?.rings || {})) cs.add(c.toUpperCase());
+  return { ns, cs };
+}
+const SORTS = {
+  az: (a, b) => a.name.localeCompare(b.name, "tr", { sensitivity: "base", numeric: true }),
+  za: (a, b) => b.name.localeCompare(a.name, "tr", { sensitivity: "base", numeric: true }),
+  new: (a, b) => (b.t || 0) - (a.t || 0), old: (a, b) => (a.t || 0) - (b.t || 0),
+  many: (a, b) => scaleInfo(b).ns.size - scaleInfo(a).ns.size, few: (a, b) => scaleInfo(a).ns.size - scaleInfo(b).ns.size
+};
+const activeCount = q => (q ? 1 : 0) + (F.notes.length ? 1 : 0) + (F.colors.length ? 1 : 0) + (F.min !== "" || F.max !== "" ? 1 : 0) + (F.by ? 1 : 0);
+function passes(s, q) {
+  if (q && !(F.cs ? s.name.includes(q) : trLower(s.name).includes(trLower(q)))) return false;
+  const i = scaleInfo(s), test = (sel, set) => !sel.length || (F.mode === "all" ? sel.every(x => set.has(x)) : sel.some(x => set.has(x)));
+  if (!test(F.notes, i.ns) || !test(F.colors, i.cs)) return false;
+  if (F.min !== "" && i.ns.size < +F.min) return false;
+  if (F.max !== "" && i.ns.size > +F.max) return false;
+  return !F.by || s.by === F.by;
+}
+$("#fNotes").innerHTML = NOTES.map(n => `<button class="chip" data-n="${n}">${n}</button>`).join("");
+function buildFilterUI() {
+  const used = [...new Set(S.scales.flatMap(s => [...scaleInfo(s).cs]))];
+  $("#fColors").innerHTML = used.map(c => `<button class="chip sw" data-c="${c}" style="background:${c}" title="${c}"></button>`).join("") || '<span class="hint">Renk yok</span>';
+  const bys = [...new Set(S.scales.map(s => s.by).filter(Boolean))];
+  $("#fBy").innerHTML = '<option value="">Hepsi</option>' + bys.map(b => `<option value="${b}">${b.split("@")[0]}</option>`).join("");
+  if (F.by && !bys.includes(F.by)) F.by = "";
+  $("#fBy").value = F.by;
+  document.querySelectorAll("#fNotes .chip").forEach(b => b.classList.toggle("on", F.notes.includes(b.dataset.n)));
+  document.querySelectorAll("#fColors .chip").forEach(b => b.classList.toggle("on", F.colors.includes(b.dataset.c)));
+}
 function renderList() {
-  const q = $("#search").value.trim().toLowerCase(), ul = $("#gList"); ul.innerHTML = "";
+  const ul = $("#gList"); ul.innerHTML = ""; buildFilterUI();
+  const q = $("#search").value.trim(), act = activeCount(q);
+  let view = S.scales.filter(s => passes(s, q));
+  if (F.sort !== "manual") view = [...view].sort(SORTS[F.sort]);
+  const dragOK = F.sort === "manual" && !act;
+  $("#fbtn").textContent = "🔎 Filtre" + (act ? ` (${act})` : ""); $("#fbtn").classList.toggle("on", act > 0);
+  $("#listCount").textContent = `${view.length} / ${S.scales.length} gam`;
+  $("#pinOrder").hidden = F.sort === "manual" || act > 0;
   let dragged = null;
-  S.scales.filter(s => !q || s.name.toLowerCase().includes(q)).forEach(s => {
-    const li = document.createElement("li");
-    li.textContent = s.name; li.draggable = !q; li.className = s.name === S.current ? "sel" : "";
+  view.forEach(s => {
+    const li = document.createElement("li"), n = document.createElement("span"), m = document.createElement("small");
+    n.textContent = s.name; m.textContent = scaleInfo(s).ns.size + " nota"; li.append(n, m);
+    li.draggable = dragOK; li.className = s.name === S.current ? "sel" : "";
     li.onclick = () => { setCurrent(s.name); B.set(s.data, true); persist(); redraw(); };
     li.ondblclick = renameScale;
     li.ondragstart = () => dragged = s;
@@ -297,6 +344,29 @@ function renderList() {
     ul.append(li);
   });
 }
+$("#sortSel").value = F.sort; $("#fMin").value = F.min; $("#fMax").value = F.max; $("#fCase").checked = F.cs;
+document.querySelector(`input[name=nmode][value=${F.mode}]`).checked = true; $("#fpanel").hidden = !F.open;
+const upd = () => { saveUI(); renderList(); };
+$("#sortSel").onchange = e => { F.sort = e.target.value; upd(); };
+$("#fbtn").onclick = () => { F.open = !F.open; $("#fpanel").hidden = !F.open; saveUI(); };
+$("#fpanel").onclick = e => {
+  const b = e.target.closest("[data-n],[data-c]"); if (!b) return;
+  const key = b.dataset.n ? "notes" : "colors", v = b.dataset.n || b.dataset.c, i = F[key].indexOf(v);
+  i < 0 ? F[key].push(v) : F[key].splice(i, 1); upd();
+};
+document.querySelectorAll("input[name=nmode]").forEach(x => x.onchange = () => { F.mode = x.value; upd(); });
+$("#fMin").oninput = e => { F.min = e.target.value; upd(); };
+$("#fMax").oninput = e => { F.max = e.target.value; upd(); };
+$("#fBy").onchange = e => { F.by = e.target.value; upd(); };
+$("#fCase").onchange = e => { F.cs = e.target.checked; upd(); };
+$("#fReset").onclick = () => { Object.assign(F, { notes: [], colors: [], mode: "all", min: "", max: "", by: "", cs: false }); $("#search").value = "";
+  $("#fMin").value = $("#fMax").value = ""; $("#fCase").checked = false; document.querySelector("input[name=nmode][value=all]").checked = true; upd(); };
+$("#pinOrder").onclick = () => {
+  if (!confirm("Bu sıra ortak listede herkes için kalıcı olacak. Emin misin?")) return;
+  S.scales = [...S.scales].sort(SORTS[F.sort]); S.scales.forEach((x, i) => x.order = i + 1);
+  Cloud.reorder(S.scales.map(x => x.id)); F.sort = "manual"; $("#sortSel").value = "manual"; saveUI(); renderList();
+  window.showToast?.("Sıralama herkes için kaydedildi");
+};
 $("#search").oninput = renderList;
 $("#save").onclick = () => {
   const n = $("#name").value.trim();
@@ -356,22 +426,6 @@ function showCompare(name) {
 }
 function closeCompare() { S.cmp = null; $("#cmpBox").hidden = true; persist(); }
 $("#cmpClose").onclick = closeCompare;
-
-/* ---------- PNG ---------- */
-$("#png").onclick = () => {
-  const parts = [cvMain, ...($("#cmpBox").hidden ? [] : [cvCmp])].map((cv, i) => {
-    const t = document.createElement("canvas");
-    t.style.cssText = `position:fixed;left:-9999px;width:${cv.clientWidth}px;height:${cv.clientHeight}px`;
-    document.body.append(t); draw(t, i ? C : B, null, 2); t.remove(); return t;
-  });
-  const out = document.createElement("canvas"), gap = 24;
-  out.width = Math.max(...parts.map(p => p.width));
-  out.height = parts.reduce((a, p) => a + p.height, 0) + gap * (parts.length - 1);
-  const g = out.getContext("2d"); g.fillStyle = T.inp; g.fillRect(0, 0, out.width, out.height);
-  let y = 0; parts.forEach(p => { g.drawImage(p, 0, y); y += p.height + gap; });
-  const a = document.createElement("a");
-  a.href = out.toDataURL("image/png"); a.download = (S.current || "gam_deseni") + ".png"; a.click();
-};
 
 /* ---------- kalıcılık (localStorage) ---------- */
 function persist() {

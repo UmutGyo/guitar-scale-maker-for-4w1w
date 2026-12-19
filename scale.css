@@ -42,3 +42,30 @@ input[type=color]{width:56px;height:28px;padding:0;cursor:pointer}
 .view-phone #listPanel{position:absolute;z-index:20;top:0;bottom:0;left:0;box-shadow:8px 0 30px rgba(0,0,0,.6)}
 .view-phone #listPanel:not(.closed){width:min(310px,88vw)}
 .view-phone .lp-in{width:min(310px,88vw)}
+
+#gList li{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#gList li small{opacity:.55;font-weight:500;white-space:nowrap}
+#fpanel{display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--inp);border:1px solid var(--bd);border-radius:10px;max-height:260px;overflow:auto}
+#fpanel[hidden]{display:none}
+.fp-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12px;opacity:.85}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{min-height:0;padding:3px 8px;font-size:12px}
+.chip.sw{width:22px;height:22px;padding:0;border-radius:50%}
+.chip.sw.on{outline:2px solid var(--fg);outline-offset:1px}
+#fpanel input[type=number]{width:50%}
+select{width:100%}
+/* PNG pencereleri */
+dialog.pngdlg{width:min(1120px,96vw);height:min(760px,92dvh);padding:0;overflow:hidden}
+dialog.pngdlg[open]{display:flex;flex-direction:column}
+dialog.pngdlg.small{width:min(480px,96vw);height:min(660px,92dvh)}
+.pk-body{flex:1;min-height:0;display:flex;gap:12px;padding:12px}
+.pk-left{width:340px;max-width:100%;display:flex;flex-direction:column;gap:8px;min-height:0}
+.pngdlg.small .pk-left{width:100%}
+.pk-list{flex:1;min-height:80px;overflow:auto;background:var(--inp);border:1px solid var(--bd);border-radius:8px;padding:5px}
+.pk-item{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+.pk-item:hover{background:var(--sel)}.pk-item input{width:auto}
+.pk-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.pk-prev{flex:1;min-height:0;overflow:auto;background:var(--inp);border:1px solid var(--bd);border-radius:8px;padding:10px;text-align:center}
+.pk-prev canvas{min-width:0;width:auto;height:auto;max-width:none;display:inline-block}
+.pk-foot{padding:10px 12px;border-top:1px solid var(--bd);display:flex;gap:8px;justify-content:flex-end}
+@media(max-width:800px){.pk-body{flex-direction:column;overflow:auto}.pk-left{width:100%}.pk-prev{min-height:240px}}

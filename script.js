@@ -299,7 +299,7 @@ $("#save").onclick = () => {
   if (!n) { alert("Lütfen kaydetmek için bir gam adı yaz."); return $("#name").focus(); }
   storeScale(n);
 };
-$("#name").onkeydown = e => e.key === "Enter" && $("#save").click();
+$("#name").addEventListener("keydown", e => { if (e.key === "Enter") $("#save").click(); });
 $("#new").onclick = () => { B.clear(); setCurrent(null); persist(); redraw(); $("#name").focus(); };
 function renameScale() {
   const s = find(S.current); if (!s) return alert("Yeniden adlandırmak için listeden bir gam seç.");

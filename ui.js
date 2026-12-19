@@ -165,7 +165,7 @@ $("bBugs").onclick = () => {
   };
   $("bugGh").onclick = () => {
     const x = $("bugInp").value.trim(); if (!x) return showToast("Lütfen hatayı yaz");
-    open(`https://github.com/UmutGyo/gitar-gam/issues/new?title=${encodeURIComponent("Hata: " + x.slice(0, 60))}&body=${encodeURIComponent(x + "\n\n---\n" + info())}`, "_blank");
+    open(`https://github.com/UmutGyo/guitar-scale-maker-for-4w1w/issues/new?title=${encodeURIComponent("Hata: " + x.slice(0, 60))}&body=${encodeURIComponent(x + "\n\n---\n" + info())}`, "_blank");
   };
   $("bugList").onclick = e => { const b = e.target.closest("[data-del]"); if (!b || !confirm("Bu hata kaydı silinsin mi?")) return;
     delete bugs[b.dataset.del]; lset("gam.bugs", bugs); bugBadge(); $("bugList").innerHTML = bugRows(); };

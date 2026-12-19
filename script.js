@@ -415,9 +415,31 @@ $("#importFile").onchange = async e => {
 /* ---------- karşılaştırma ---------- */
 $("#compare").onclick = () => {
   if (!S.scales.length) return alert("Karşılaştırma için önce en az bir gam kaydetmelisin.");
-  const list = S.scales.map((s, i) => `${i+1}) ${s.name}`).join("\n");
-  const i = parseInt(prompt("Hangi gamla karşılaştırılsın? Numara yaz:\n\n" + list), 10) - 1;
-  if (S.scales[i]) showCompare(S.scales[i].name);
+  const d = document.createElement("dialog"); d.className = "pngdlg small";
+  d.innerHTML = `<div class="dh"><span>Karşılaştırılacak Gamı Seç</span><button type="button" class="mini-btn x">✕</button></div>
+    <div class="pk-body"><div class="pk-left"><input class="cq" type="search" placeholder="🔍 Gam ara... (Enter: ilkini seç)"><div class="pk-list"></div><div class="hint cc"></div></div></div>
+    <div class="pk-foot"><button class="cclose">Karşılaştırmayı Kapat</button><button class="cx">İptal</button></div>`;
+  document.body.append(d);
+  const list = d.querySelector(".pk-list"), q = d.querySelector(".cq"), cnt = d.querySelector(".cc");
+  const names = S.scales.map(x => x.name).sort((a, b) => a.localeCompare(b, "tr", { sensitivity: "base", numeric: true }));
+  const pick = n => { showCompare(n); d.close(); };
+  names.forEach(n => {
+    const it = document.createElement("div"); it.className = "pk-item"; it.dataset.name = n;
+    const t = document.createElement("span"); t.textContent = n; t.style.flex = "1";
+    const m = document.createElement("small"); m.textContent = n === S.cmp ? "şu an açık" : ""; m.style.opacity = ".6";
+    it.append(t, m); it.onclick = () => pick(n); list.append(it);
+  });
+  const filter = () => {
+    const t = trLower(q.value.trim()); let c = 0;
+    list.querySelectorAll(".pk-item").forEach(it => { const ok = !t || trLower(it.dataset.name).includes(t); it.hidden = !ok; if (ok) c++; });
+    cnt.textContent = `${c} / ${names.length} gam`;
+  };
+  q.oninput = filter; filter();
+  q.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const f = [...list.children].find(x => !x.hidden); if (f) pick(f.dataset.name); } };
+  d.querySelector(".cclose").hidden = !S.cmp; d.querySelector(".cclose").onclick = () => { closeCompare(); d.close(); };
+  d.querySelector(".cx").onclick = d.querySelector(".x").onclick = () => d.close();
+  d.addEventListener("close", () => d.remove()); d.addEventListener("click", e => { if (e.target === d) d.close(); });
+  d.showModal(); q.focus();
 };
 function showCompare(name) {
   const s = find(name); if (!s) return;

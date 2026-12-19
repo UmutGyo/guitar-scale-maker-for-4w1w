@@ -88,7 +88,7 @@ addEventListener("resize", () => { if (viewPref === "auto") applyView("auto"); }
 const TB = [
   { id: "bList", label: "☰ Liste" }, { id: "bTuner", label: "🎙️ Akort" }, { id: "bBugs", label: "🐞 Hata Bildir" },
   { id: "bNb", label: "📒 Çalışma Defteri" }, { id: "bTheme", label: "🎨 Tema" },
-  { id: "bViewMenu", label: "👁️ Görünüm", locked: true }, { id: "bToolbarCfg", label: "🎛️ Sırala / Gizle", locked: true }, { id: "bFull", label: "⛶ Tam Ekran" }
+  { id: "bViewMenu", label: "👁️ Görünüm", locked: true }, { id: "bToolbarCfg", label: "🎛️ Sırala / Gizle", locked: true }, { id: "bOut", label: "🚪 Çıkış" }, { id: "bFull", label: "⛶ Tam Ekran" }
 ];
 let tbPrefs = ls("gam.toolbarPrefs", {});
 function tbCfg(mode = resolveView()) {

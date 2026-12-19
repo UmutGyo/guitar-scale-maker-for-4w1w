@@ -64,6 +64,7 @@ const center = (s, f, m) => ({ x: m.x0 + (f+.5)*m.colW, y: m.sTop + (s+.5)*m.row
 
 function draw(cv, board, hover, dpr = devicePixelRatio || 1) {
   const w = cv.clientWidth, h = cv.clientHeight;
+  if (w < 200 || h < 100) return;                 // gizliyken (giriş ekranı) çizme
   cv.width = w*dpr; cv.height = h*dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
   const m = metrics(w, h), r = m.r, font = (sz) => `700 ${sz}px "Segoe UI",system-ui,sans-serif`;
@@ -268,10 +269,12 @@ function setCurrent(n) {
   $("#capMain").textContent = n ? "Aktif Çalışma Alanı: " + n : "Aktif Çalışma Alanı (Yeni Gam)";
   renderList();
 }
+const nextOrder = () => Math.max(0, ...S.scales.map(s => s.order || 0)) + 1;
 function storeScale(name) {
-  const d = B.data(), ex = find(name);
-  if (ex) ex.data = d; else S.scales.push({ name, data: d });
-  setCurrent(name); persist();
+  const d = B.data();
+  let s = find(name);
+  if (s) s.data = d; else { s = { id: Cloud.newId(), name, order: nextOrder(), data: d }; S.scales.push(s); }
+  Cloud.save(s); setCurrent(name); persist();
 }
 function renderList() {
   const q = $("#search").value.trim().toLowerCase(), ul = $("#gList"); ul.innerHTML = "";
@@ -288,7 +291,8 @@ function renderList() {
       if (!dragged || dragged === s) return;
       S.scales.splice(S.scales.indexOf(dragged), 1);
       S.scales.splice(S.scales.indexOf(s), 0, dragged);
-      persist(); renderList();
+      S.scales.forEach((x, i) => x.order = i + 1);
+      Cloud.reorder(S.scales.map(x => x.id)); renderList();
     };
     ul.append(li);
   });
@@ -307,13 +311,13 @@ function renameScale() {
   if (!n || n === s.name) return;
   if (find(n)) return alert(`'${n}' adında bir gam zaten kayıtlı.`);
   if (S.cmp === s.name) { S.cmp = n; $("#capCmp").textContent = "Karşılaştırılan Gam: " + n; }
-  s.name = n; setCurrent(n); persist();
+  s.name = n; Cloud.rename(s.id, n); setCurrent(n); persist();
 }
 $("#rename").onclick = renameScale;
 $("#del").onclick = () => {
   const s = find(S.current); if (!s) return alert("Silmek için listeden bir gam seç.");
-  if (!confirm(`'${s.name}' gamını listeden silmek istediğine emin misin?`)) return;
-  S.scales.splice(S.scales.indexOf(s), 1);
+  if (!confirm(`'${s.name}' gamı ortak listeden silinecek, herkes için kaybolur. Emin misin?`)) return;
+  Cloud.remove(s.id); S.scales.splice(S.scales.indexOf(s), 1);
   if (S.cmp === s.name) closeCompare();
   setCurrent(null); persist();
 };
@@ -322,13 +326,18 @@ $("#export").onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S.scales, null, 2)], { type: "application/json" }));
   a.download = "kayitli_gamlar.json"; a.click(); URL.revokeObjectURL(a.href);
 };
+function upsertScale(name, data) {
+  let s = find(name);
+  if (s) s.data = data; else { s = { id: Cloud.newId(), name, order: nextOrder(), data }; S.scales.push(s); }
+  Cloud.save(s);
+}
 $("#import").onclick = () => $("#importFile").click();
 $("#importFile").onchange = async e => {
   try {
     const arr = JSON.parse(await e.target.files[0].text());
     if (!Array.isArray(arr)) throw 0;
-    arr.forEach(x => { if (x.name && x.data) { const ex = find(x.name); ex ? ex.data = x.data : S.scales.push(x); } });
-    persist(); renderList();
+    arr.forEach(x => { if (x.name && x.data) upsertScale(x.name, x.data); });
+    renderList();
   } catch { alert("Geçersiz yedek dosyası."); }
   e.target.value = "";
 };
@@ -367,22 +376,21 @@ $("#png").onclick = () => {
 /* ---------- kalıcılık (localStorage) ---------- */
 function persist() {
   try {
-    localStorage.setItem("gam.scales", JSON.stringify(S.scales));
     localStorage.setItem("gam.settings", JSON.stringify({
       color: S.color, mode: S.mode, oct: S.oct, shift: S.shift, current: S.current, cmp: S.cmp, board: B.data(), input: $("#name").value }));
   } catch {}
 }
 (function init() {
   let set = {};
-  try { S.scales = JSON.parse(localStorage.getItem("gam.scales")) || []; set = JSON.parse(localStorage.getItem("gam.settings")) || {}; } catch {}
+  try { set = JSON.parse(localStorage.getItem("gam.settings")) || {}; } catch {}
   S.oct = set.oct !== false; $("#oct").checked = S.oct;
   if (set.shift) S.shift = set.shift;
   setMode(MODES.some(m => m[0] === set.mode) ? set.mode : "split");
   if (set.board) B.set(set.board);
   setColor(set.color || "#FF2A2A");
-  setCurrent(set.current && find(set.current) ? set.current : null);
+  setCurrent(set.current || null);
   if (set.input) $("#name").value = set.input;
-  if (set.cmp) showCompare(set.cmp);
+  S.pendingCmp = set.cmp || null;
   redraw();
 })();
 
@@ -396,3 +404,22 @@ $("#quickSave").onclick = () => {
   storeScale(n); window.showToast?.("Listeye kaydedildi: " + n);
 };
 new ResizeObserver(() => requestAnimationFrame(redraw)).observe(cvMain.parentElement);   // liste açılırken klavye akıcı küçülür
+
+/* ---------- ortak (Firebase) gam listesi ---------- */
+addEventListener("scales", e => {
+  S.scales = e.detail;
+  if (S.current && !find(S.current) && S.scales.length) setCurrent(null);
+  if (S.cmp && find(S.cmp)) { C.set(find(S.cmp).data); } else if (S.cmp) closeCompare();
+  if (S.pendingCmp && find(S.pendingCmp)) { showCompare(S.pendingCmp); S.pendingCmp = null; }
+  renderList(); redraw();
+  // bu cihazda eskiden (yerelde) kayıtlı gamlar varsa bir kez buluta aktarmayı öner
+  if (window.CLOUD_USER && !S.migrated) {
+    S.migrated = true;
+    let old = []; try { old = JSON.parse(localStorage.getItem("gam.scales")) || []; } catch {}
+    const fresh = old.filter(x => x.name && x.data && !find(x.name));
+    if (!fresh.length) { if (old.length) localStorage.removeItem("gam.scales"); }
+    else if (confirm(`Bu cihazda ${fresh.length} eski gam var. Ortak listeye aktarılsın mı?`)) {
+      fresh.forEach(x => upsertScale(x.name, x.data)); localStorage.removeItem("gam.scales"); renderList();
+    }
+  }
+});

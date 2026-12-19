@@ -4,10 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gitar Gam Stüdyosu</title>
-<link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="scale.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="scale.css?v=5">
 </head>
 <body>
+<div id="login">
+  <form id="lf" class="glass-card">
+    <div style="font-size:36px;text-align:center">🎼</div>
+    <h2>Gitar Gam Stüdyosu</h2>
+    <input id="em" type="email" placeholder="E-posta" autocomplete="username" required>
+    <input id="pw" type="password" placeholder="Şifre" autocomplete="current-password" required>
+    <button type="submit" class="on" style="min-height:42px">Giriş Yap</button>
+    <div id="err" style="color:#f87171;font-size:13px;text-align:center"></div>
+  </form>
+</div>
+
 <div id="app">
   <header class="bar glass-bar" id="top">
     <button id="bList" class="on" title="Gam listesini aç / kapa">☰ Liste</button>
@@ -17,6 +28,7 @@
     <button id="bTheme" title="Tema seç">🎨 Tema</button>
     <button id="bViewMenu" title="Telefon / Tablet / PC görünümü">👁️ Görünüm</button>
     <button id="bToolbarCfg" title="Üst çubuğu sırala veya gizle">🎛️ Sırala</button>
+    <button id="bOut" class="danger" title="Çıkış yap">🚪 Çıkış</button>
     <button id="bFull" title="Tam ekran aç / kapa">⛶</button>
     <button id="bHideTop" class="mini-btn" title="Üst çubuğu gizle">▲</button>
   </header>
@@ -116,7 +128,8 @@
   </div>
 </dialog>
 
-<script src="ui.js?v=4"></script>
-<script src="script.js?v=4"></script>
+<script src="ui.js?v=5"></script>
+<script src="script.js?v=5"></script>
+<script type="module" src="cloud.js?v=5"></script>
 </body>
 </html>

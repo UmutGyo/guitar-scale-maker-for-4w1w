@@ -22,26 +22,19 @@
   </header>
   <button id="bShowTop" class="restore-top-btn" title="Üst çubuğu göster">▼ Menü</button>
 
-  <section id="listPanel">
+  <div id="wrap">
+  <aside id="listPanel">
     <div class="lp-in">
-      <div class="bar">
-        <input id="name" placeholder="Gam adı (örn: La Minör)" style="flex:1 1 180px;min-width:0">
-        <button id="save" class="on">Kaydet</button>
-        <button id="new">Yeni</button>
-        <button id="preset">＋ Hazır Gam (Nota Seç)</button>
-        <input id="search" type="search" placeholder="🔍 Gam ara..." style="flex:1 1 140px;min-width:0">
-      </div>
+      <b class="lp-title">📚 Kayıtlı Gamlar</b>
+      <input id="name" placeholder="Gam adı (örn: La Minör)">
+      <div class="bar"><button id="save" class="on">💾 Kaydet</button><button id="new">Yeni</button><button id="preset">＋ Hazır Gam</button></div>
+      <input id="search" type="search" placeholder="🔍 Gam ara...">
       <ul id="gList" title="Sürükleyerek sırala • Çift tıkla adlandır"></ul>
-      <div class="bar">
-        <button id="rename">Adlandır</button>
-        <button id="del" class="danger">Sil</button>
-        <button id="export">Yedekle (JSON)</button>
-        <button id="import">İçe Aktar</button>
-        <input id="importFile" type="file" accept=".json" hidden>
-      </div>
+      <div class="bar"><button id="rename">Adlandır</button><button id="del" class="danger">Sil</button><button id="export">Yedekle</button><button id="import">İçe Aktar</button>
+      <input id="importFile" type="file" accept=".json" hidden></div>
     </div>
-  </section>
-
+  </aside>
+  <div id="mainCol">
   <div class="title-strip"><div id="title"><span id="capMain"></span></div></div>
 
   <div class="bar" id="tools">
@@ -50,6 +43,7 @@
     <i class="sep"></i>
     <button id="mode">Mod: Yarım Boya</button>
     <button id="eraser">Silgi: Kapalı</button>
+    <button id="quickSave" class="on" title="Mevcut deseni listeye kaydet">💾 Listeye Kaydet</button>
     <button id="notePaint">Nota Boya</button>
     <button id="shift">Perde Kaydır</button>
     <button id="undo">Geri Al</button>
@@ -68,6 +62,8 @@
     </div>
     <p class="hint">Sol tık: boya • Sağ tık: tek notayı sil • Ctrl+Z / Ctrl+Y: geri al / ileri al</p>
   </main>
+  </div>
+  </div>
 </div>
 
 <div id="viewMenu" class="dropdown-panel">

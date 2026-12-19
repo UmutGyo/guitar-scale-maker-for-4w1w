@@ -1,9 +1,5 @@
 /* Gam stüdyosuna özel ek stiller (ortak tema style.css içinde) */
 #app{display:flex!important}
-#listPanel{flex-shrink:0;overflow:hidden;max-height:300px;background:var(--sec);border-bottom:1px solid var(--bd);transition:max-height .28s var(--ease),opacity .2s}
-#listPanel.closed{max-height:0;opacity:0;border-bottom-width:0;pointer-events:none}
-#listPanel .bar{border-bottom:none}
-#gList{list-style:none;margin:0;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;max-height:118px;overflow:auto;background:var(--inp);border-block:1px solid var(--bd)}
 #gList li{padding:6px 12px;border:1px solid var(--bd);border-radius:var(--r-sm,8px);cursor:pointer;background:var(--sec);font-weight:600}
 #gList li:hover{border-color:var(--ac)}
 #gList li.sel{background:var(--ac);color:var(--acf);border-color:var(--ac)}
@@ -20,8 +16,8 @@
 .chk input{width:auto}
 #stage{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
 .board{overflow-x:auto;background:var(--inp);border:1px solid var(--bd);border-radius:10px}
-canvas{display:block;width:100%;min-width:980px;height:290px}
-.view-tablet canvas{min-width:860px}.view-phone canvas{min-width:760px}
+canvas{display:block;width:100%;min-width:560px;height:290px}
+.view-tablet canvas{min-width:640px}.view-phone canvas{min-width:760px}
 .view-phone #stage{padding:6px}
 .view-phone #gList{max-height:90px}
 .hint{opacity:.6;font-size:12px;margin:0}
@@ -33,3 +29,22 @@ dialog form h2{margin:0;font-size:16px}dialog form p{margin:0;opacity:.8}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
 .grid div{display:flex;gap:8px;align-items:center;justify-content:space-between}
 input[type=color]{width:56px;height:28px;padding:0;cursor:pointer}
+
+/* Soldan açılan liste: açılınca klavye animasyonla küçülür, kapanınca geri genişler */
+#wrap{flex:1;min-height:0;display:flex;position:relative}
+#mainCol{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+#listPanel{flex:none;width:var(--left-w);overflow:hidden;background:var(--sec);border-right:1px solid var(--bd);transition:width .35s var(--ease),border-color .35s}
+#listPanel.closed{width:0;border-right-color:transparent}
+.view-tablet #listPanel{width:var(--tablet-left-w)}.view-tablet #listPanel.closed{width:0}
+.lp-in{width:var(--left-w);height:100%;display:flex;flex-direction:column;gap:8px;padding:10px}
+.view-tablet .lp-in{width:var(--tablet-left-w)}
+.lp-in .bar{padding:0;border:0;background:none;justify-content:flex-start}
+.lp-title{font-size:15px}
+#gList{flex:1;min-height:80px;list-style:none;margin:0;padding:6px;overflow:auto;background:var(--inp);border:1px solid var(--bd);border-radius:10px}
+#gList li{padding:9px 12px;margin-bottom:4px;border-radius:8px;cursor:pointer;font-weight:600;border-left:3px solid transparent}
+#gList li:hover{background:var(--sel)}
+#gList li.sel{background:var(--sel);border-left-color:var(--ac);color:var(--ac)}
+#gList li.over{outline:2px dashed var(--ac)}
+.view-phone #listPanel{position:absolute;z-index:20;top:0;bottom:0;left:0;box-shadow:8px 0 30px rgba(0,0,0,.6)}
+.view-phone #listPanel:not(.closed){width:min(310px,88vw)}
+.view-phone .lp-in{width:min(310px,88vw)}

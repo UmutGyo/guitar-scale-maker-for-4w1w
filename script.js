@@ -219,9 +219,10 @@ let dpSave = false;
 function openPainter(save) {
   dpSave = save;
   $("#dpTitle").textContent = save ? "Hazır Gam Ekle (Nota Seçimi)" : "Notaları Klavyede Boya";
-  $("#dpName").hidden = !save; $("#dpClearRow").hidden = save;
+  $("#dpName").hidden = false; $("#dpClearRow").hidden = save;
+  $("#dpName").placeholder = save ? "Gam adı (zorunlu)" : "Listeye kaydetmek için gam adı yaz (isteğe bağlı)";
   $("#dpOk").textContent = save ? "Listeye Kaydet" : "Klavyeye Uygula";
-  $("#dpName").value = save ? $("#name").value.trim() : "";
+  $("#dpName").value = $("#name").value.trim();
   Object.values(dpColors).forEach(c => c.value = S.color.toLowerCase());
   dp.showModal();
 }
@@ -239,6 +240,8 @@ dp.addEventListener("close", () => {
     if (!Object.keys(map).length) return alert("Lütfen en az bir nota işaretle.");
     paintByName(map, true); storeScale(name);
   } else if (Object.keys(map).length || $("#dpClear").checked) paintByName(map, $("#dpClear").checked);
+  const nm = $("#dpName").value.trim();
+  if (!dpSave && nm && B.has()) storeScale(nm);
   persist(); redraw();
 });
 $("#preset").onclick = () => openPainter(true);
@@ -385,3 +388,11 @@ function persist() {
 
 addEventListener("themechange", redraw);
 addEventListener("viewchange", redraw);
+
+$("#quickSave").onclick = () => {
+  if (!B.has()) return window.showToast?.("Önce klavyeye bir desen çiz");
+  const n = $("#name").value.trim() || S.current || (prompt("Gam adı:") || "").trim();
+  if (!n) return;
+  storeScale(n); window.showToast?.("Listeye kaydedildi: " + n);
+};
+new ResizeObserver(() => requestAnimationFrame(redraw)).observe(cvMain.parentElement);   // liste açılırken klavye akıcı küçülür

@@ -21,6 +21,7 @@ function mixColors(c1, c2) {
   const f = n => { const k = (n + h) % 6; return v * (1 - s * Math.max(0, Math.min(k, 4-k, 1))); };
   return hex([f(5), f(3), f(1)]);
 }
+const rgba = (h, a) => { const [r, g, b] = rgb(h); return `rgba(${r},${g},${b},${a})`; };
 const noteName = (m, oct) => NOTES[m % 12] + (oct ? Math.floor(m/12) - 1 : "");
 
 /* ---------- tahta verisi + geri al ---------- */
@@ -66,24 +67,24 @@ function draw(cv, board, hover, dpr = devicePixelRatio || 1) {
   cv.width = w*dpr; cv.height = h*dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
   const m = metrics(w, h), r = m.r, font = (sz) => `700 ${sz}px "Segoe UI",system-ui,sans-serif`;
-  g.fillStyle = "#08080A"; g.fillRect(0, 0, w, h);
+  g.fillStyle = T.inp; g.fillRect(0, 0, w, h);
   g.textAlign = "center"; g.textBaseline = "middle";
 
-  g.font = font(13); g.fillStyle = "#E5E7EB";
+  g.font = font(13); g.fillStyle = T.fg;
   for (let f = 0; f <= NF; f++) g.fillText(f, m.x0 + (f+.5)*m.colW, m.headTop + m.headH/2);
 
   for (let f = 0; f <= NF+1; f++) {                          // perde çizgileri
     const x = m.x0 + f*m.colW;
-    g.strokeStyle = f === 1 ? "#6B7280" : "#38383D"; g.lineWidth = f === 1 ? 2.4 : 1.3;
+    g.strokeStyle = f === 1 ? rgba(T.fg, .55) : rgba(T.fg, .2); g.lineWidth = f === 1 ? 2.4 : 1.3;
     g.beginPath(); g.moveTo(x, m.sTop + m.rowH*.25); g.lineTo(x, m.sTop + m.rowH*5.75); g.stroke();
   }
   for (let s = 0; s < 6; s++) {                              // teller + tel adları
     const y = m.sTop + (s+.5)*m.rowH;
-    g.strokeStyle = "#52525B"; g.lineWidth = 1.4 + s*.55;
+    g.strokeStyle = rgba(T.fg, .38); g.lineWidth = 1.4 + s*.55;
     g.beginPath(); g.moveTo(m.x0, y); g.lineTo(m.x0 + (NF+1)*m.colW, y); g.stroke();
-    g.font = font(13); g.fillStyle = "#F3F4F6"; g.fillText(noteName(OPEN[s], true), m.left + (m.labelW-8)/2, y);
+    g.font = font(13); g.fillStyle = T.fg; g.fillText(noteName(OPEN[s], true), m.left + (m.labelW-8)/2, y);
   }
-  g.fillStyle = "#E5E7EB";                                    // pozisyon noktaları
+  g.fillStyle = rgba(T.fg, .6);
   INLAY.forEach(f => { g.beginPath(); g.arc(m.x0 + (f+.5)*m.colW, m.sTop + 3*m.rowH, Math.min(r*.6, 11), 0, 7); g.fill(); });
 
   g.font = font(Math.max(9, Math.round(r*.7)));
@@ -96,17 +97,17 @@ function draw(cv, board, hover, dpr = devicePixelRatio || 1) {
       g.strokeStyle = S.color + "AA"; g.lineWidth = 2; g.setLineDash([4,3]);
       g.beginPath(); g.arc(c.x, c.y, r+3.6, 0, 7); g.stroke(); g.setLineDash([]);
     }
-    let txt = "#E4E4E7", border = "#2F2F36", bw = 1;
+    let txt = T.fg, border = T.bd, bw = 1;
     if (cell) {
       const [l, rr] = cell;
       if (l === rr) { g.fillStyle = l; circle(); g.fill(); txt = textOn(l); border = l; }
       else {
         g.fillStyle = l; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, r, Math.PI/2, Math.PI*1.5); g.fill();
         g.fillStyle = rr; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, r, -Math.PI/2, Math.PI/2); g.fill();
-        txt = textOn(l, rr); border = "#E4E4E7";
+        txt = textOn(l, rr); border = T.fg;
       }
       bw = 1.6;
-    } else { g.fillStyle = hov ? "#2D2D34" : "#1F1F23"; circle(); g.fill(); }
+    } else { g.fillStyle = hov ? T.sel : T.sec; circle(); g.fill(); }
     g.lineWidth = hov && (S.eraser || S.mode !== "ring") ? 2.2 : bw;
     g.strokeStyle = hov && (S.eraser || S.mode !== "ring") ? (S.eraser ? "#EF4444" : S.color) : border;
     circle(); g.stroke();
@@ -177,22 +178,21 @@ COLORS.forEach(([c, n]) => {
 });
 function setColor(c) {
   S.color = c.toUpperCase(); S.eraser = false;
-  $("#eraser").textContent = "Silgi: Kapalı"; $("#eraser").style.background = "";
+  $("#eraser").textContent = "Silgi: Kapalı"; $("#eraser").classList.remove("danger");
   document.querySelectorAll(".sw").forEach(b => b.classList.toggle("on", b.dataset.c === S.color));
   persist(); redraw();
 }
 $("#customColor").oninput = e => setColor(e.target.value);
 function setMode(m) {
   S.mode = m;
-  const c = { split: "#0284C7", mix: "#7C3AED", ring: "#DB2777" }[m] || "";
-  Object.assign($("#mode").style, { background: c, borderColor: c });
   $("#mode").textContent = "Mod: " + MODES.find(x => x[0] === m)[1];
+  $("#mode").classList.toggle("on", m !== "split");
 }
 $("#mode").onclick = () => { setMode(MODES[(MODES.findIndex(x => x[0] === S.mode) + 1) % 4][0]); persist(); redraw(); };
 $("#eraser").onclick = () => {
   S.eraser = !S.eraser;
   $("#eraser").textContent = "Silgi: " + (S.eraser ? "AÇIK" : "Kapalı");
-  $("#eraser").style.background = S.eraser ? "#DC2626" : "";
+  $("#eraser").classList.toggle("danger", S.eraser);
   redraw();
 };
 $("#oct").onchange = e => { S.oct = e.target.checked; persist(); redraw(); };
@@ -271,7 +271,7 @@ function storeScale(name) {
   setCurrent(name); persist();
 }
 function renderList() {
-  const q = $("#search").value.trim().toLowerCase(), ul = $("#list"); ul.innerHTML = "";
+  const q = $("#search").value.trim().toLowerCase(), ul = $("#gList"); ul.innerHTML = "";
   let dragged = null;
   S.scales.filter(s => !q || s.name.toLowerCase().includes(q)).forEach(s => {
     const li = document.createElement("li");
@@ -355,7 +355,7 @@ $("#png").onclick = () => {
   const out = document.createElement("canvas"), gap = 24;
   out.width = Math.max(...parts.map(p => p.width));
   out.height = parts.reduce((a, p) => a + p.height, 0) + gap * (parts.length - 1);
-  const g = out.getContext("2d"); g.fillStyle = "#08080A"; g.fillRect(0, 0, out.width, out.height);
+  const g = out.getContext("2d"); g.fillStyle = T.inp; g.fillRect(0, 0, out.width, out.height);
   let y = 0; parts.forEach(p => { g.drawImage(p, 0, y); y += p.height + gap; });
   const a = document.createElement("a");
   a.href = out.toDataURL("image/png"); a.download = (S.current || "gam_deseni") + ".png"; a.click();
@@ -382,3 +382,6 @@ function persist() {
   if (set.cmp) showCompare(set.cmp);
   redraw();
 })();
+
+addEventListener("themechange", redraw);
+addEventListener("viewchange", redraw);

@@ -2,64 +2,81 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gitar Gam Deseni Stüdyosu</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gitar Gam Stüdyosu</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="scale.css">
 </head>
 <body>
-<aside>
-  <h1>Kayıtlı Gamlar</h1>
-  <input id="name" placeholder="Gam adı gir (örn: La Minör)">
-  <div class="row">
-    <button id="save" class="green grow">Kişisel Kaydet</button>
-    <button id="new">Yeni</button>
-  </div>
-  <button id="preset" class="indigo">+ Hazır Gam Ekle (Nota Seç)</button>
-  <input id="search" type="search" placeholder="🔍 Gam ara...">
-  <ul id="list" title="Sürükleyerek sırala • Çift tıkla adlandır"></ul>
-  <div class="row">
-    <button id="rename">Adlandır</button>
-    <button id="del" class="danger">Sil</button>
-  </div>
-  <div class="row">
-    <button id="export">Yedekle (JSON)</button>
-    <button id="import">İçe Aktar</button>
-    <input id="importFile" type="file" accept=".json" hidden>
-  </div>
-</aside>
+<div id="app">
+  <header class="bar glass-bar" id="top">
+    <button id="bList" class="on" title="Gam listesini aç / kapa">☰ Liste</button>
+    <button id="bTuner" title="Gitar akort et (mikrofon)">🎙️ Akort</button>
+    <button id="bBugs" title="Hata bildir">🐞 Hata Bildir</button>
+    <button id="bNb" title="Çalışma defteri">📒 Defter</button>
+    <button id="bTheme" title="Tema seç">🎨 Tema</button>
+    <button id="bViewMenu" title="Telefon / Tablet / PC görünümü">👁️ Görünüm</button>
+    <button id="bToolbarCfg" title="Üst çubuğu sırala veya gizle">🎛️ Sırala</button>
+    <button id="bFull" title="Tam ekran aç / kapa">⛶</button>
+    <button id="bHideTop" class="mini-btn" title="Üst çubuğu gizle">▲</button>
+  </header>
+  <button id="bShowTop" class="restore-top-btn" title="Üst çubuğu göster">▼ Menü</button>
 
-<main>
-  <div class="toolbar">
-    <span>Renkler:</span>
-    <span id="swatches"></span>
-    <label class="custom" title="Özel renk seç">Özel<input type="color" id="customColor" value="#ff2a2a"></label>
+  <section id="listPanel">
+    <div class="lp-in">
+      <div class="bar">
+        <input id="name" placeholder="Gam adı (örn: La Minör)" style="flex:1 1 180px;min-width:0">
+        <button id="save" class="on">Kaydet</button>
+        <button id="new">Yeni</button>
+        <button id="preset">＋ Hazır Gam (Nota Seç)</button>
+        <input id="search" type="search" placeholder="🔍 Gam ara..." style="flex:1 1 140px;min-width:0">
+      </div>
+      <ul id="gList" title="Sürükleyerek sırala • Çift tıkla adlandır"></ul>
+      <div class="bar">
+        <button id="rename">Adlandır</button>
+        <button id="del" class="danger">Sil</button>
+        <button id="export">Yedekle (JSON)</button>
+        <button id="import">İçe Aktar</button>
+        <input id="importFile" type="file" accept=".json" hidden>
+      </div>
+    </div>
+  </section>
+
+  <div class="title-strip"><div id="title"><span id="capMain"></span></div></div>
+
+  <div class="bar" id="tools">
+    <span>Renkler:</span><span id="swatches"></span>
+    <label class="custom" title="Özel renk">Özel<input type="color" id="customColor" value="#ff2a2a"></label>
     <i class="sep"></i>
     <button id="mode">Mod: Yarım Boya</button>
     <button id="eraser">Silgi: Kapalı</button>
-    <button id="notePaint" class="indigo">Nota Boya</button>
-    <button id="shift" class="teal">Perde Kaydır</button>
+    <button id="notePaint">Nota Boya</button>
+    <button id="shift">Perde Kaydır</button>
     <button id="undo">Geri Al</button>
     <button id="redo">İleri Al</button>
     <button id="clear">Temizle</button>
-    <button id="compare" class="amber">Karşılaştır</button>
-    <span class="grow"></span>
+    <button id="compare">Karşılaştır</button>
     <label class="chk"><input type="checkbox" id="oct" checked> Oktavlar</label>
-    <button id="png" class="blue">PNG Kaydet</button>
+    <button id="png" class="on">PNG Kaydet</button>
   </div>
 
-  <div class="cap" id="capMain">Aktif Çalışma Alanı (Yeni Gam)</div>
-  <div class="board"><canvas id="fb"></canvas></div>
-
-  <div id="cmpBox" hidden>
-    <div class="row">
-      <div class="cap amberText grow" id="capCmp"></div>
-      <button id="cmpClose" class="small">Karşılaştırmayı Kapat</button>
+  <main id="stage">
+    <div class="board"><canvas id="fb"></canvas></div>
+    <div id="cmpBox" hidden>
+      <div class="bar"><b class="grow" id="capCmp"></b><button id="cmpClose" class="mini-btn">Karşılaştırmayı Kapat</button></div>
+      <div class="board"><canvas id="fb2"></canvas></div>
     </div>
-    <div class="board"><canvas id="fb2"></canvas></div>
-  </div>
+    <p class="hint">Sol tık: boya • Sağ tık: tek notayı sil • Ctrl+Z / Ctrl+Y: geri al / ileri al</p>
+  </main>
+</div>
 
-  <p class="hint">Sol tık: boya • Sağ tık: tek notayı sil • Ctrl+Z / Ctrl+Y: geri al / ileri al</p>
-</main>
+<div id="viewMenu" class="dropdown-panel">
+  <button data-view="auto">🔄 Otomatik Algıla</button>
+  <button data-view="phone">📱 Telefon Görünümü</button>
+  <button data-view="tablet">📟 Tablet Görünümü</button>
+  <button data-view="pc">🖥️ PC Görünümü</button>
+</div>
+<div id="themeMenu" class="dropdown-panel"></div>
 
 <dialog id="dlgPaint">
   <form method="dialog">
@@ -73,10 +90,7 @@
       <button type="button" id="dpNone">Seçimleri Temizle</button>
     </div>
     <label class="chk" id="dpClearRow"><input type="checkbox" id="dpClear" checked> Önceki boyaları temizle</label>
-    <div class="row end">
-      <button value="cancel">İptal</button>
-      <button value="ok" id="dpOk" class="blue">Uygula</button>
-    </div>
+    <div class="row end"><button value="cancel">İptal</button><button value="ok" id="dpOk" class="on">Uygula</button></div>
   </form>
 </dialog>
 
@@ -85,16 +99,28 @@
     <h2>Deseni Perde Kaydır</h2>
     <p>Kaç perde kaydırılsın? (Negatif: sola, pozitif: sağa)</p>
     <input type="number" id="shOff" min="-22" max="22" value="-1">
-    <div class="row"><label class="chk"><input type="checkbox" id="shChg"> Kaydırırken rengi değiştir</label>
-    <input type="color" id="shCol" value="#00e5ff"></div>
+    <div class="row"><label class="chk"><input type="checkbox" id="shChg"> Kaydırırken rengi değiştir</label><input type="color" id="shCol" value="#00e5ff"></div>
     <label class="chk"><input type="checkbox" id="shKeep"> Eski notaları silme (üzerine kopyala)</label>
-    <div class="row end">
-      <button value="cancel">İptal</button>
-      <button value="ok" class="blue">Kaydır</button>
-    </div>
+    <div class="row end"><button value="cancel">İptal</button><button value="ok" class="on">Kaydır</button></div>
   </form>
 </dialog>
 
+<div id="toast"></div>
+<dialog id="dlg"></dialog>
+<dialog id="tunerDlg" aria-label="Akort">
+  <div class="tn-head"><span>🎙️ Akort</span><button type="button" id="tnClose" class="mini-btn" title="Kapat">✕</button></div>
+  <div class="tn-body">
+    <div class="tn-note"><span id="tnNote">–</span><sub id="tnOct"></sub></div>
+    <div id="tnSub" class="tn-sub">&nbsp;</div>
+    <div class="tn-meter"><div class="tn-zone"></div><div id="tnNeedle" class="tn-needle"></div></div>
+    <div class="tn-scale"><span>♭ −50</span><span>0</span><span>+50 ♯</span></div>
+    <div id="tnHz" class="tn-hz">— Hz</div>
+    <div id="tnMsg" class="tn-msg" role="status"></div>
+    <div id="tnStrings" class="tn-strings"></div>
+  </div>
+</dialog>
+
+<script src="ui.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

@@ -1,0 +1,35 @@
+/* Gam stüdyosuna özel ek stiller (ortak tema style.css içinde) */
+#app{display:flex!important}
+#listPanel{flex-shrink:0;overflow:hidden;max-height:300px;background:var(--sec);border-bottom:1px solid var(--bd);transition:max-height .28s var(--ease),opacity .2s}
+#listPanel.closed{max-height:0;opacity:0;border-bottom-width:0;pointer-events:none}
+#listPanel .bar{border-bottom:none}
+#gList{list-style:none;margin:0;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px;max-height:118px;overflow:auto;background:var(--inp);border-block:1px solid var(--bd)}
+#gList li{padding:6px 12px;border:1px solid var(--bd);border-radius:var(--r-sm,8px);cursor:pointer;background:var(--sec);font-weight:600}
+#gList li:hover{border-color:var(--ac)}
+#gList li.sel{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+#gList li.over{outline:2px dashed var(--ac)}
+#capMain{font-weight:700}
+#tools{gap:6px}
+.sw{width:22px;height:22px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--bd)}
+.sw.on{border:3px solid var(--fg);background-image:none}
+.sw:hover{transform:scale(1.15)}
+.custom{display:inline-flex;align-items:center;position:relative;overflow:hidden;padding:5px 10px;border:1px solid var(--bd);border-radius:var(--r-sm,8px);background:var(--sec);cursor:pointer;font-weight:600}
+.custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.sep{width:1px;height:22px;background:var(--bd);margin:0 4px}
+.chk{display:flex;gap:6px;align-items:center;cursor:pointer}
+.chk input{width:auto}
+#stage{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+.board{overflow-x:auto;background:var(--inp);border:1px solid var(--bd);border-radius:10px}
+canvas{display:block;width:100%;min-width:980px;height:290px}
+.view-tablet canvas{min-width:860px}.view-phone canvas{min-width:760px}
+.view-phone #stage{padding:6px}
+.view-phone #gList{max-height:90px}
+.hint{opacity:.6;font-size:12px;margin:0}
+.grow{flex:1}.end{justify-content:flex-end}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#dlgPaint,#dlgShift{width:min(460px,95vw);padding:16px}
+dialog form{display:flex;flex-direction:column;gap:10px}
+dialog form h2{margin:0;font-size:16px}dialog form p{margin:0;opacity:.8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+.grid div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+input[type=color]{width:56px;height:28px;padding:0;cursor:pointer}

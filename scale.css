@@ -1,9 +1,5 @@
 /* Gam stüdyosuna özel ek stiller (ortak tema style.css içinde) */
 #app{display:flex!important}
-#gList li{padding:6px 12px;border:1px solid var(--bd);border-radius:var(--r-sm,8px);cursor:pointer;background:var(--sec);font-weight:600}
-#gList li:hover{border-color:var(--ac)}
-#gList li.sel{background:var(--ac);color:var(--acf);border-color:var(--ac)}
-#gList li.over{outline:2px dashed var(--ac)}
 #capMain{font-weight:700}
 #tools{gap:6px}
 .sw{width:22px;height:22px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--bd)}
@@ -19,7 +15,6 @@
 canvas{display:block;width:100%;min-width:560px;height:290px}
 .view-tablet canvas{min-width:640px}.view-phone canvas{min-width:760px}
 .view-phone #stage{padding:6px}
-.view-phone #gList{max-height:90px}
 .hint{opacity:.6;font-size:12px;margin:0}
 .grow{flex:1}.end{justify-content:flex-end}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}

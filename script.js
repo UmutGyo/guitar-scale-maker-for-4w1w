@@ -62,7 +62,7 @@ function metrics(w, h) {
 }
 const center = (s, f, m) => ({ x: m.x0 + (f+.5)*m.colW, y: m.sTop + (s+.5)*m.rowH });
 
-function draw(cv, board, hover, dpr = devicePixelRatio || 1, size = null) {
+function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1), size = null) {
   const w = size ? size.w : cv.clientWidth, h = size ? size.h : cv.clientHeight;
   if (w < 200 || h < 100) return;                 // gizliyken (giriş ekranı) çizme
   cv.width = w*dpr; cv.height = h*dpr;
@@ -119,7 +119,8 @@ const redraw = () => { draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(
 
 /* ---------- fare ---------- */
 function hit(e) {
-  const rc = cvMain.getBoundingClientRect(), m = metrics(rc.width, rc.height), x = e.clientX - rc.left, y = e.clientY - rc.top;
+  const rc = cvMain.getBoundingClientRect(), k = rc.width / (cvMain.clientWidth || rc.width) || 1;   // zoom düzeltmesi
+  const m = metrics(cvMain.clientWidth, cvMain.clientHeight), x = (e.clientX - rc.left) / k, y = (e.clientY - rc.top) / k;
   for (let s = 0; s < 6; s++) for (let f = 0; f <= NF; f++) {
     const c = center(s, f, m);
     if ((x-c.x)**2 + (y-c.y)**2 <= (m.r*1.22)**2) return s + "," + f;
@@ -329,7 +330,10 @@ function renderList() {
     const li = document.createElement("li"), n = document.createElement("span"), m = document.createElement("small");
     n.textContent = s.name; m.textContent = scaleInfo(s).ns.size + " nota"; li.append(n, m);
     li.draggable = dragOK; li.className = s.name === S.current ? "sel" : "";
-    li.onclick = () => { setCurrent(s.name); B.set(s.data, true); persist(); redraw(); };
+    li.onclick = () => {
+      setCurrent(s.name); B.set(s.data, true); persist(); redraw();
+      if (document.body.classList.contains("view-phone")) $("#bList").click();   // telefonda seçince liste kapanır
+    };
     li.ondblclick = renameScale;
     li.ondragstart = () => dragged = s;
     li.ondragover = e => { e.preventDefault(); li.classList.add("over"); };

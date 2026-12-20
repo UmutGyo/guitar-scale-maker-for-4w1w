@@ -49,15 +49,18 @@ setTheme(THEMES[localStorage.theme] ? localStorage.theme : "Dark");
 
 /* ---------- açılır menüler ---------- */
 const closeAll = () => document.querySelectorAll(".dropdown-panel").forEach(p => p.classList.remove("open"));
-function toggleDrop(btn, menu) {
-  const was = menu.classList.contains("open"); closeAll();
-  if (was) return;
-  const r = btn.getBoundingClientRect();
-  menu.style.top = Math.min(innerHeight - 120, r.bottom + 6) + "px";
-  menu.style.right = Math.max(8, Math.min(innerWidth - 265, innerWidth - r.right)) + "px";
-  menu.classList.add("open");
+let openDrop = null;
+function placeMenu(btn, menu) {                      // arayüz boyutu (zoom) yüzünden koordinatlar z'ye bölünür
+  const z = window.UIZ || 1, r = btn.getBoundingClientRect();
+  menu.style.top = Math.min(innerHeight / z - 120, r.bottom / z + 6) + "px";
+  menu.style.right = Math.max(8, Math.min(innerWidth / z - 265, (innerWidth - r.right) / z)) + "px";
 }
-[["bTheme", "themeMenu"], ["bViewMenu", "viewMenu"]].forEach(([b, m]) => $(b).addEventListener("click", e => { e.stopPropagation(); toggleDrop($(b), $(m)); }));
+function toggleDrop(btn, menu) {
+  const was = menu.classList.contains("open"); closeAll(); openDrop = null;
+  if (was) return;
+  placeMenu(btn, menu); menu.classList.add("open"); openDrop = [btn, menu];
+}
+[["bTheme", "themeMenu"], ["bViewMenu", "viewMenu"], ["bScale", "scaleMenu"]].forEach(([b, m]) => $(b).addEventListener("click", e => { e.stopPropagation(); toggleDrop($(b), $(m)); }));
 document.addEventListener("click", e => { if (!e.target.closest(".dropdown-panel")) closeAll(); });
 
 /* ---------- ortak dialog ---------- */
@@ -70,6 +73,36 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener("close", () => { dlg.classList.remove("nb-floating"); dlg.style.height = ""; });
 const dh = t => `<div class="dh"><span>${t}</span><button onclick="this.closest('dialog').close()">✕</button></div>`;
 
+/* ---------- arayüz boyutu (her cihaz görünümü için ayrı) ---------- */
+const SC_DEF = { phone: .8, tablet: .9, pc: 1 }, SC_NAME = { phone: "📱 Telefon", tablet: "📟 Tablet", pc: "🖥️ PC" };
+let scPrefs = ls("gam.uiScale", {});
+const scGet = (m = resolveView()) => scPrefs[m] ?? SC_DEF[m];
+function applyScale() {
+  const z = scGet(); window.UIZ = z;
+  document.documentElement.style.setProperty("--uiz", z); document.documentElement.style.zoom = z;
+  $("scVal").textContent = Math.round(z * 100) + "%"; $("scRange").value = Math.round(z * 100); $("scMode").textContent = SC_NAME[resolveView()];
+  if (openDrop) placeMenu(...openDrop);
+  fire("viewchange");
+}
+function scSet(v) { scPrefs[resolveView()] = Math.max(.5, Math.min(1.6, Math.round(v * 100) / 100)); lset("gam.uiScale", scPrefs); applyScale(); }
+$("scDec").onclick = () => scSet(scGet() - .05); $("scInc").onclick = () => scSet(scGet() + .05);
+$("scRange").oninput = e => scSet(+e.target.value / 100);
+$("scVal").onclick = () => { delete scPrefs[resolveView()]; lset("gam.uiScale", scPrefs); applyScale(); };
+
+/* ---------- odak modu: klavye dışındaki her şeyi gizler ---------- */
+function setFocus(on) {
+  document.body.classList.toggle("focus-mode", on); $("bFocus").classList.toggle("on", on);
+  document.documentElement.style.setProperty("--nb", $("cmpBox").hidden ? 1 : 2);
+  closeAll(); fire("viewchange"); if (on) showToast("Odak modu: çıkmak için ✕ ya da Esc");
+}
+$("bFocus").onclick = () => setFocus(true); $("bFocusOff").onclick = () => setFocus(false);
+document.addEventListener("keydown", e => {
+  if (document.querySelector("dialog[open]")) return;
+  const foc = document.body.classList.contains("focus-mode");
+  if (e.key === "Escape" && foc) setFocus(false);
+  else if (e.key === "5" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches?.("input,textarea,select,[contenteditable]")) setFocus(!foc);
+});
+
 /* ---------- cihaz görünümü ---------- */
 let viewPref = localStorage.viewPref || "auto";
 const resolveView = () => viewPref !== "auto" ? viewPref : innerWidth <= 720 ? "phone" : innerWidth <= 1080 ? "tablet" : "pc";
@@ -79,7 +112,7 @@ function applyView(mode = viewPref) {
   document.body.classList.add("view-" + resolveView());
   $("bViewMenu").textContent = { auto: "👁️ Görünüm", phone: "📱 Telefon", tablet: "📟 Tablet", pc: "🖥️ PC" }[mode];
   document.querySelectorAll("#viewMenu button").forEach(b => b.classList.toggle("on", b.dataset.view === mode));
-  applyToolbar(); fire("viewchange");
+  applyScale(); applyToolbar(); fire("viewchange");
 }
 $("viewMenu").onclick = e => { const b = e.target.closest("button[data-view]"); if (b) { applyView(b.dataset.view); closeAll(); } };
 addEventListener("resize", () => { if (viewPref === "auto") applyView("auto"); });
@@ -87,7 +120,7 @@ addEventListener("resize", () => { if (viewPref === "auto") applyView("auto"); }
 /* ---------- üst çubuk sırala / gizle (cihaz bazlı) ---------- */
 const TB = [
   { id: "bList", label: "☰ Liste" }, { id: "bTuner", label: "🎙️ Akort" }, { id: "bBugs", label: "🐞 Hata Bildir" },
-  { id: "bNb", label: "📒 Çalışma Defteri" }, { id: "bTheme", label: "🎨 Tema" },
+  { id: "bNb", label: "📒 Çalışma Defteri" }, { id: "bTheme", label: "🎨 Tema" }, { id: "bScale", label: "🔍 Boyut" }, { id: "bFocus", label: "🎯 Odak" },
   { id: "bViewMenu", label: "👁️ Görünüm", locked: true }, { id: "bToolbarCfg", label: "🎛️ Sırala / Gizle", locked: true }, { id: "bOut", label: "🚪 Çıkış" }, { id: "bFull", label: "⛶ Tam Ekran" }
 ];
 let tbPrefs = ls("gam.toolbarPrefs", {});
@@ -138,7 +171,7 @@ document.addEventListener("fullscreenchange", () => { $("bFull").classList.toggl
 const lp = $("listPanel");
 function setList(open) { lp.classList.toggle("closed", !open); $("bList").classList.toggle("on", open); localStorage["gam.list"] = open ? 1 : 0; }
 $("bList").onclick = () => setList(lp.classList.contains("closed"));
-setList(localStorage["gam.list"] !== "0");
+setList(resolveView() === "phone" ? false : localStorage["gam.list"] !== "0");   // telefonda liste kapalı başlar (klavyeyi örtmesin)
 
 /* ---------- hata bildirimi ---------- */
 let bugs = ls("gam.bugs", {});

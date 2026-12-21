@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gitar Gam Stüdyosu</title>
 <link rel="stylesheet" href="style.css?v=11">
-<link rel="stylesheet" href="scale.css?v=11">
+<link rel="stylesheet" href="scale.css?v=12">
 </head>
 <body>
 <div id="login">
@@ -78,6 +78,7 @@
     <button id="quickSave" class="on" title="Mevcut deseni listeye kaydet">💾 Listeye Kaydet</button>
     <button id="notePaint">Nota Boya</button>
     <button id="shift">Perde Kaydır</button>
+    <button id="brToggle" title="Mod parantezlerini ekle / düzenle">{ } Parantez</button>
     <button id="undo">Geri Al</button>
     <button id="redo">İleri Al</button>
     <button id="clear">Temizle</button>
@@ -86,6 +87,11 @@
     <button id="png" class="on" title="Aktif deseni PNG olarak kaydet">PNG Kaydet</button>
     <button id="pngBatch" title="Seçilen gamları tek tek PNG olarak kaydet">Toplu PNG</button>
     <button id="pngCollage" title="Seçilen gamlardan tek görsel (kolaj) yap">Kolaj</button>
+  </div>
+
+  <div id="brPanel" hidden>
+    <div id="brList"></div>
+    <button id="brAdd" class="on">＋ Parantez Ekle</button>
   </div>
 
   <main id="stage">
@@ -158,8 +164,8 @@
 </dialog>
 
 <script src="ui.js?v=11"></script>
-<script src="script.js?v=11"></script>
-<script src="png.js?v=11"></script>
+<script src="script.js?v=12"></script>
+<script src="png.js?v=12"></script>
 <script type="module" src="cloud.js?v=11"></script>
 </body>
 </html>

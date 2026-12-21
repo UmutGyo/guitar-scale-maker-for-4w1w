@@ -26,16 +26,16 @@ const noteName = (m, oct) => NOTES[m % 12] + (oct ? Math.floor(m/12) - 1 : "");
 
 /* ---------- tahta verisi + geri al ---------- */
 class Board {
-  constructor() { this.notes = {}; this.rings = {}; this.undoS = []; this.redoS = []; }
-  snap() { return clone({ n: this.notes, r: this.rings }); }
+  constructor() { this.notes = {}; this.rings = {}; this.brackets = []; this.undoS = []; this.redoS = []; }
+  snap() { return clone({ n: this.notes, r: this.rings, b: this.brackets }); }
   save() { this.undoS.push(this.snap()); if (this.undoS.length > 50) this.undoS.shift(); this.redoS = []; }
-  restore(s) { this.notes = s.n; this.rings = s.r; }
+  restore(s) { this.notes = s.n; this.rings = s.r; this.brackets = s.b || []; }
   undo() { if (this.undoS.length) { this.redoS.push(this.snap()); this.restore(this.undoS.pop()); } }
   redo() { if (this.redoS.length) { this.undoS.push(this.snap()); this.restore(this.redoS.pop()); } }
-  has() { return Object.keys(this.notes).length + Object.keys(this.rings).length > 0; }
-  data() { return clone({ notes: this.notes, rings: this.rings }); }
-  set(d, push) { if (push) this.save(); this.notes = clone(d.notes || {}); this.rings = clone(d.rings || {}); }
-  clear() { if (this.has()) { this.save(); this.notes = {}; this.rings = {}; } }
+  has() { return Object.keys(this.notes).length + Object.keys(this.rings).length + this.brackets.length > 0; }
+  data() { return clone({ notes: this.notes, rings: this.rings, brackets: this.brackets }); }
+  set(d, push) { if (push) this.save(); this.notes = clone(d.notes || {}); this.rings = clone(d.rings || {}); this.brackets = clone(d.brackets || []); }
+  clear() { if (this.has()) { this.save(); this.notes = {}; this.rings = {}; this.brackets = []; } }
 }
 // Hücreye boyama moduna göre renk uygular: değer = [sol, sağ]
 function applyColor(target, key, col, mode) {
@@ -53,21 +53,55 @@ const B = new Board(), C = new Board();
 const cvMain = $("#fb"), cvCmp = $("#fb2");
 
 /* ---------- çizim ---------- */
-function metrics(w, h) {
+/* ---------- mod parantezleri ---------- */
+const BR_ROW = 32, measure = document.createElement("canvas").getContext("2d");
+// Parantezlerin yerini hesaplar; çakışanlar otomatik olarak alt sıraya iner
+function bracketLayout(list, w) {
+  const x0 = 66, colW = (w - x0 - 16) / (NF + 1), rows = [];
+  measure.font = `700 13px "Segoe UI",system-ui,sans-serif`;
+  const items = [...list].sort((a, b) => a.from - b.from || a.to - b.to).map(p => {
+    let x1 = x0 + (p.from+.5)*colW, x2 = x0 + (p.to+.5)*colW;
+    if (p.from === p.to) { x1 -= colW*.4; x2 += colW*.4; }
+    else { x1 += list.some(q => q !== p && q.to === p.from) ? 3 : 0; x2 -= list.some(q => q !== p && q.from === p.to) ? 3 : 0; }   // ortak perdede uçlar değmesin
+    const tw = measure.measureText(p.label).width;
+    const tx = Math.max(tw/2 + 3, Math.min(w - tw/2 - 3, (x1 + x2) / 2));
+    let row = rows.findIndex(r => r.every(o => !(p.from < o.p.to && o.p.from < p.to) && !(p.from === o.p.from && p.to === o.p.to)
+      && (tx + tw/2 + 4 < o.tx - o.tw/2 || o.tx + o.tw/2 + 4 < tx - tw/2)));
+    if (row < 0) row = rows.push([]) - 1;
+    const it = { p, x1, x2, tx, tw, row }; rows[row].push(it); return it;
+  });
+  return { items, h: rows.length ? rows.length * BR_ROW + 4 : 0 };
+}
+function drawBrackets(g, items, top) {
+  g.lineCap = "round"; g.lineJoin = "round"; g.font = `700 13px "Segoe UI",system-ui,sans-serif`;
+  items.forEach(({ p, x1, x2, tx, row }) => {
+    const y = top + row*BR_ROW, mid = (x1+x2)/2, k = Math.min(8, (x2-x1)/4), d = 12;
+    g.strokeStyle = g.fillStyle = p.color; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(x1, y);
+    g.quadraticCurveTo(x1, y+d/2, x1+k, y+d/2); g.lineTo(mid-k, y+d/2);
+    g.quadraticCurveTo(mid, y+d/2, mid, y+d); g.quadraticCurveTo(mid, y+d/2, mid+k, y+d/2);
+    g.lineTo(x2-k, y+d/2); g.quadraticCurveTo(x2, y+d/2, x2, y); g.stroke();
+    g.fillText(p.label, tx, y+d+10);
+  });
+}
+
+function metrics(w, h, brH = 0) {
   const left = 16, labelW = 50, headH = 34, top = 12;
   const x0 = left + labelW, colW = (w - x0 - 16) / (NF + 1);
-  const rowH = Math.min((h - top - headH - 16) / 6, Math.max(38, colW * 1.15));
-  const headTop = Math.max(top, (h - (headH + rowH*6)) / 2);
+  const rowH = Math.min((h - top - headH - 16 - brH) / 6, Math.max(38, colW * 1.15));
+  const headTop = Math.max(top, (h - (headH + rowH*6 + brH)) / 2);
   return { left, labelW, headH, x0, colW, rowH, headTop, sTop: headTop + headH, r: Math.min(colW*.4, rowH*.37, 22) };
 }
 const center = (s, f, m) => ({ x: m.x0 + (f+.5)*m.colW, y: m.sTop + (s+.5)*m.rowH });
 
 function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1), size = null) {
-  const w = size ? size.w : cv.clientWidth, h = size ? size.h : cv.clientHeight;
+  const w = size ? size.w : cv.clientWidth, br = bracketLayout(board.brackets || [], w);
+  if (!size) cv.style.setProperty("--brh", br.h + "px");        // parantez varsa klavye alanı uzar
+  const h = size ? size.h : cv.clientHeight;
   if (w < 200 || h < 100) return;                 // gizliyken (giriş ekranı) çizme
   cv.width = w*dpr; cv.height = h*dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
-  const m = metrics(w, h), r = m.r, font = (sz) => `700 ${sz}px "Segoe UI",system-ui,sans-serif`;
+  const m = metrics(w, h, br.h), r = m.r, font = (sz) => `700 ${sz}px "Segoe UI",system-ui,sans-serif`;
   g.fillStyle = T.inp; g.fillRect(0, 0, w, h);
   g.textAlign = "center"; g.textBaseline = "middle";
 
@@ -114,13 +148,14 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
     circle(); g.stroke();
     g.fillStyle = txt; g.fillText(noteName(OPEN[s] + f, S.oct), c.x, c.y + 1);
   }
+  drawBrackets(g, br.items, m.sTop + 6*m.rowH);
 }
-const redraw = () => { draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(cvCmp, C, null); };
+const redraw = () => { renderBrackets(); draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(cvCmp, C, null); };
 
 /* ---------- fare ---------- */
 function hit(e) {
   const rc = cvMain.getBoundingClientRect(), k = rc.width / (cvMain.clientWidth || rc.width) || 1;   // zoom düzeltmesi
-  const m = metrics(cvMain.clientWidth, cvMain.clientHeight), x = (e.clientX - rc.left) / k, y = (e.clientY - rc.top) / k;
+  const m = metrics(cvMain.clientWidth, cvMain.clientHeight, bracketLayout(B.brackets, cvMain.clientWidth).h), x = (e.clientX - rc.left) / k, y = (e.clientY - rc.top) / k;
   for (let s = 0; s < 6; s++) for (let f = 0; f <= NF; f++) {
     const c = center(s, f, m);
     if ((x-c.x)**2 + (y-c.y)**2 <= (m.r*1.22)**2) return s + "," + f;
@@ -146,7 +181,7 @@ cvMain.addEventListener("mousedown", e => {
 /* ---------- araçlar ---------- */
 function paintByName(map, clearPrev) {
   B.save();
-  if (clearPrev) { B.notes = {}; B.rings = {}; }
+  if (clearPrev) { B.notes = {}; B.rings = {}; B.brackets = []; }
   OPEN.forEach((open, s) => { for (let f = 0; f <= NF; f++) {
     const col = map[NOTES[(open + f) % 12]];
     if (!col) continue;
@@ -169,7 +204,41 @@ function shiftNotes(off, newCol, keep) {
     if (t >= 0 && t <= NF) rings[s + "," + t] = v;
   }
   B.notes = notes; B.rings = rings;
+  if (!keep) B.brackets = B.brackets.map(p => ({ ...p, from: p.from + off, to: p.to + off }))
+    .filter(p => p.to >= 0 && p.from <= NF).map(p => ({ ...p, from: Math.max(0, p.from), to: Math.min(NF, p.to) }));
 }
+
+/* ---------- parantez paneli ---------- */
+const BR_COLORS = ["#00E5FF", "#84CC16", "#FF7A00", "#D946EF", "#2563EB", "#FF007F"];
+let brSig = null;
+function brChange(fn) { B.save(); fn(); persist(); redraw(); }
+function renderBrackets() {
+  const sig = JSON.stringify(B.brackets); if (sig === brSig) return; brSig = sig;
+  $("#brList").replaceChildren(...B.brackets.map((p, i) => {
+    const row = document.createElement("div"); row.className = "br-item";
+    const field = (type, key, title) => {
+      const el = document.createElement("input"); el.type = type; el.value = p[key]; el.title = title; el.setAttribute("aria-label", title);
+      if (type === "number") { el.min = 0; el.max = NF; }
+      el.onchange = () => brChange(() => {
+        const q = B.brackets[i];
+        q[key] = type === "number" ? Math.max(0, Math.min(NF, Math.round(+el.value) || 0)) : el.value;
+        if (q.from > q.to) [q.from, q.to] = [q.to, q.from];
+      });
+      return el;
+    };
+    const del = Object.assign(document.createElement("button"), { textContent: "✕", title: "Parantezi sil", className: "mini-btn" });
+    del.onclick = () => brChange(() => B.brackets.splice(i, 1));
+    row.append(field("text", "label", "Parantez adı"), field("number", "from", "Başlangıç perdesi"), "–",
+      field("number", "to", "Bitiş perdesi"), field("color", "color", "Parantez rengi"), del);
+    return row;
+  }));
+}
+$("#brToggle").onclick = () => { $("#brPanel").hidden = !$("#brPanel").hidden; $("#brToggle").classList.toggle("on", !$("#brPanel").hidden); };
+$("#brAdd").onclick = () => brChange(() => {
+  const n = B.brackets.length, last = B.brackets[n-1];
+  const from = last ? Math.min(last.to, NF - 3) : 5;
+  B.brackets.push({ from, to: from + 3, label: "Mod " + (n+1), color: BR_COLORS[n % BR_COLORS.length] });
+});
 
 /* ---------- araç çubuğu ---------- */
 COLORS.forEach(([c, n]) => {
@@ -483,7 +552,8 @@ $("#quickSave").onclick = () => {
   if (!n) return;
   storeScale(n); window.showToast?.("Listeye kaydedildi: " + n);
 };
-new ResizeObserver(() => requestAnimationFrame(redraw)).observe(cvMain.parentElement);   // liste açılırken klavye akıcı küçülür
+new ResizeObserver(() => requestAnimationFrame(redraw)).observe(cvMain.parentElement);
+new ResizeObserver(() => requestAnimationFrame(redraw)).observe(cvCmp.parentElement);   // liste açılırken klavye akıcı küçülür
 
 /* ---------- ortak (Firebase) gam listesi ---------- */
 addEventListener("scales", e => {

@@ -11,7 +11,12 @@
 .chk input{width:auto}
 #stage{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
 .board{overflow-x:auto;background:var(--inp);border:1px solid var(--bd);border-radius:10px}
-canvas{display:block;width:100%;height:290px}
+canvas{display:block;width:100%;height:calc(290px + var(--brh,0px))}
+#brPanel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;max-height:150px;overflow:auto}
+#brPanel[hidden],body.focus-mode #brPanel{display:none}
+#brList{display:contents}
+.br-item{display:flex;gap:5px;align-items:center;padding:5px;border:1px solid var(--bd);border-radius:10px;background:var(--sec)}
+.br-item input[type=text]{width:100px}.br-item input[type=number]{width:56px}.br-item input[type=color]{width:34px}
 .view-phone #stage{padding:6px}
 .hint{opacity:.6;font-size:12px;margin:0}
 .grow{flex:1}.end{justify-content:flex-end}

@@ -13,11 +13,11 @@ const byName = n => S.scales.find(s => s.name === n);
 const sorted = () => S.scales.map(s => s.name).sort((a, b) => a.localeCompare(b, "tr", { sensitivity: "base", numeric: true }));
 
 /* tek bir gam kartı (başlık + klavye) */
-function card(data, name, scale = 2) {
+function card(data, name, scale = 2, brH = bracketLayout(data.brackets || [], SIZE.w).h) {
   const bc = document.createElement("canvas");
-  draw(bc, { notes: data.notes || {}, rings: data.rings || {} }, null, scale, SIZE);
+  draw(bc, { notes: data.notes || {}, rings: data.rings || {}, brackets: data.brackets || [] }, null, scale, { w: SIZE.w, h: SIZE.h + brH });
   const th = name ? TITLE_H : 0, c = document.createElement("canvas");
-  c.width = SIZE.w * scale; c.height = (SIZE.h + th) * scale;
+  c.width = SIZE.w * scale; c.height = (SIZE.h + brH + th) * scale;
   const g = c.getContext("2d"); g.fillStyle = T.inp; g.fillRect(0, 0, c.width, c.height);
   if (name) {
     g.fillStyle = T.fg; g.textAlign = "center"; g.textBaseline = "middle";
@@ -28,7 +28,8 @@ function card(data, name, scale = 2) {
 
 /* kolaj: seçili kartlar sütun/satır dizilir, ortalı büyük başlık */
 function collage(names, cols, scale, title) {
-  const cards = names.map(n => card(byName(n).data, n, scale));
+  const brH = Math.max(0, ...names.map(n => bracketLayout(byName(n).data.brackets || [], SIZE.w).h));   // kartlar eşit boyda olsun
+  const cards = names.map(n => card(byName(n).data, n, scale, brH));
   const cw = cards[0].width, ch = cards[0].height, ac = Math.min(cols, cards.length), rows = Math.ceil(cards.length / ac);
   const gap = 20 * scale, pad = 28 * scale, th = title ? 88 * scale : 0;
   const c = document.createElement("canvas"); c.width = pad * 2 + ac * cw + (ac - 1) * gap; c.height = pad * 2 + th + rows * ch + (rows - 1) * gap;

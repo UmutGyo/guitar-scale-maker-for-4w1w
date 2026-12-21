@@ -11,8 +11,7 @@
 .chk input{width:auto}
 #stage{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
 .board{overflow-x:auto;background:var(--inp);border:1px solid var(--bd);border-radius:10px}
-canvas{display:block;width:100%;min-width:560px;height:290px}
-.view-tablet canvas{min-width:640px}.view-phone canvas{min-width:760px}
+canvas{display:block;width:100%;height:290px}
 .view-phone #stage{padding:6px}
 .hint{opacity:.6;font-size:12px;margin:0}
 .grow{flex:1}.end{justify-content:flex-end}
@@ -73,11 +72,30 @@ dialog.pngdlg.small{width:min(480px,96vw);height:min(660px,92dvh)}
 /* arayüz boyutu: html{zoom} ile ölçeklenir */
 .sc-t{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 #scaleMenu .row{margin-bottom:8px}#scaleMenu input[type=range]{width:100%;margin-bottom:6px}
-/* odak modu: sadece klavye */
+/* odak modu: klavye dışındaki her şey animasyonla çöker, klavye büyür, tarayıcı tam ekrana geçer */
+:root{--cminw:560px}body.view-tablet{--cminw:640px}body.view-phone{--cminw:760px}
+canvas{min-width:var(--cminw);transition:height .55s var(--ease)}
+.view-tablet canvas,.view-phone canvas{min-width:var(--cminw)}
 #bFocusOff{display:none}
-body.focus-mode #bFocusOff{display:block;position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:60;opacity:.5;padding:5px 10px;min-height:0}
+body.focus-mode #bFocusOff{display:block;position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:60;opacity:.5;padding:5px 10px;min-height:0;animation:fx-in .6s var(--ease) .3s backwards}
 body.focus-mode #bFocusOff:hover{opacity:1}
-body.focus-mode #top,body.focus-mode #bShowTop,body.focus-mode #listPanel,body.focus-mode .title-strip,body.focus-mode #tools,
-body.focus-mode .hint,body.focus-mode #cmpBox>.bar{display:none!important}
-body.focus-mode #stage{justify-content:center;padding:10px;gap:14px}
-body.focus-mode canvas{height:auto;aspect-ratio:3 / 1;max-height:calc((100dvh - 44px) / var(--nb,1) / var(--uiz,1))}
+@keyframes fx-in{from{opacity:0;transform:translateY(-10px)}}
+#top,#tools,.title-strip,.hint,#cmpBox>.bar{max-height:240px;transition:max-height .55s var(--ease),opacity .4s,padding .55s var(--ease),margin .55s var(--ease),border-width .55s,transform .55s var(--ease),visibility 0s}
+body.focus-mode #top,body.focus-mode #tools,body.focus-mode .title-strip,body.focus-mode .hint,body.focus-mode #cmpBox>.bar{
+  max-height:0;opacity:0;padding-block:0;margin-block:0;border-width:0;overflow:hidden;pointer-events:none;visibility:hidden;
+  transition-delay:0s,0s,0s,0s,0s,0s,.55s}
+body.focus-mode #top{transform:translateY(-40px)}body.focus-mode #tools{transform:translateY(-20px)}
+body.focus-mode #bShowTop{display:none}
+body.focus-mode #listPanel{width:0!important;border-right-color:transparent}
+body.focus-mode{--fw:max(calc(100vw / var(--uiz,1) - 22px),var(--cminw));
+  --fh:min(calc(var(--fw) / 3),calc((100dvh - 44px) / var(--nb,1) / var(--uiz,1)))}
+body.focus-mode canvas{height:var(--fh)}
+body.focus-mode #stage{gap:14px;transition:padding .55s var(--ease);
+  padding-top:max(10px,calc((100dvh / var(--uiz,1) - var(--fh) * var(--nb,1) - 14px * (var(--nb,1) - 1) - 4px * var(--nb,1)) / 2))}
+body.focus-mode #mainCol{overflow:hidden}
+/* liste panelini kenarından sürükleyerek boyutlandırma */
+#lpResize{flex:none;width:7px;margin:0 -3px 0 -4px;position:relative;z-index:15;cursor:col-resize;touch-action:none;background:transparent;transition:background .2s}
+#lpResize:hover,#lpResize.drag{background:color-mix(in srgb,var(--ac) 55%,transparent)}
+#listPanel.closed + #lpResize,.view-phone #lpResize,body.focus-mode #lpResize{display:none}
+#wrap.dragging,#wrap.dragging *{user-select:none;cursor:col-resize!important}
+#wrap.dragging #listPanel{transition:none}

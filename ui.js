@@ -90,10 +90,19 @@ $("scRange").oninput = e => scSet(+e.target.value / 100);
 $("scVal").onclick = () => { delete scPrefs[resolveView()]; lset("gam.uiScale", scPrefs); applyScale(); };
 
 /* ---------- odak modu: klavye dışındaki her şeyi gizler ---------- */
+let focusFS = false;                                  // tam ekranı Odak mı açtı?
 function setFocus(on) {
-  document.body.classList.toggle("focus-mode", on); $("bFocus").classList.toggle("on", on);
   document.documentElement.style.setProperty("--nb", $("cmpBox").hidden ? 1 : 2);
-  closeAll(); fire("viewchange"); if (on) showToast("Odak modu: çıkmak için ✕ ya da Esc");
+  document.body.classList.toggle("focus-mode", on); $("bFocus").classList.toggle("on", on); closeAll();
+  const de = document.documentElement;
+  if (on) {
+    if (!document.fullscreenElement && de.requestFullscreen) { focusFS = true; de.requestFullscreen().catch(() => { focusFS = false; }); }
+    showToast("Odak modu: çıkmak için ✕ ya da Esc");
+  } else {
+    if (focusFS && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    focusFS = false;
+  }
+  fire("viewchange");
 }
 $("bFocus").onclick = () => setFocus(true); $("bFocusOff").onclick = () => setFocus(false);
 document.addEventListener("keydown", e => {
@@ -165,13 +174,34 @@ $("bFull").onclick = async () => {
   try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); }
   catch { showToast("Bu tarayıcı tam ekranı desteklemiyor"); }
 };
-document.addEventListener("fullscreenchange", () => { $("bFull").classList.toggle("on", !!document.fullscreenElement); fire("viewchange"); });
+document.addEventListener("fullscreenchange", () => {
+  $("bFull").classList.toggle("on", !!document.fullscreenElement);
+  if (!document.fullscreenElement && focusFS) { focusFS = false; if (document.body.classList.contains("focus-mode")) setFocus(false); }   // Esc tam ekranı kapatınca Odak da kapanır
+  fire("viewchange");
+});
 
 /* ---------- liste aç / kapa (klavyenin üstünde) ---------- */
 const lp = $("listPanel");
 function setList(open) { lp.classList.toggle("closed", !open); $("bList").classList.toggle("on", open); localStorage["gam.list"] = open ? 1 : 0; }
 $("bList").onclick = () => setList(lp.classList.contains("closed"));
 setList(resolveView() === "phone" ? false : localStorage["gam.list"] !== "0");   // telefonda liste kapalı başlar (klavyeyi örtmesin)
+
+/* ---------- liste panelini kenarından boyutlandırma ---------- */
+{
+  const wrapEl = $("wrap"), grip = $("lpResize"), de = document.documentElement;
+  const setW = w => { de.style.setProperty("--left-w", Math.round(w) + "px"); de.style.setProperty("--tablet-left-w", Math.round(w) + "px"); };
+  const saved = +localStorage["gam.listW"]; if (saved) setW(Math.max(220, Math.min(560, saved)));
+  grip.addEventListener("pointerdown", e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add("drag"); wrapEl.classList.add("dragging"); });
+  grip.addEventListener("pointermove", e => {
+    if (!grip.classList.contains("drag")) return;
+    const z = window.UIZ || 1, rc = wrapEl.getBoundingClientRect();
+    setW(Math.max(220, Math.min(560, rc.width / z * .6, (e.clientX - rc.left) / z)));
+  });
+  const end = () => { if (!grip.classList.contains("drag")) return; grip.classList.remove("drag"); wrapEl.classList.remove("dragging");
+    localStorage["gam.listW"] = parseInt(de.style.getPropertyValue("--left-w")) || ""; };
+  grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+  grip.addEventListener("dblclick", () => { de.style.removeProperty("--left-w"); de.style.removeProperty("--tablet-left-w"); localStorage.removeItem("gam.listW"); });
+}
 
 /* ---------- hata bildirimi ---------- */
 let bugs = ls("gam.bugs", {});

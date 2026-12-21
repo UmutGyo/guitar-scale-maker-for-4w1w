@@ -39,8 +39,12 @@ input[type=color]{width:56px;height:28px;padding:0;cursor:pointer}
 #gList li.sel{background:var(--sel);border-left-color:var(--ac);color:var(--ac)}
 #gList li.over{outline:2px dashed var(--ac)}
 .view-phone #listPanel{position:absolute;z-index:20;top:0;bottom:0;left:0;box-shadow:8px 0 30px rgba(0,0,0,.6)}
-.view-phone #listPanel:not(.closed){width:min(310px,88vw)}
-.view-phone .lp-in{width:min(310px,88vw)}
+body.view-phone{--drawer-w:min(var(--phone-left-w,310px),calc(92vw / var(--uiz,1)))}
+.view-phone #listPanel:not(.closed){width:var(--drawer-w)}
+.view-phone .lp-in{width:var(--drawer-w)}
+/* telefon: parmakla tutulabilecek kalın tutamaç + görünür çubuk */
+.view-phone #lpResize{position:absolute;top:0;bottom:0;left:calc(var(--drawer-w) - 12px);width:26px;margin:0;z-index:21}
+.view-phone #lpResize::after{content:"";position:absolute;top:50%;left:50%;width:5px;height:56px;margin:-28px 0 0 -2px;border-radius:3px;background:var(--ac);opacity:.75}
 
 #gList li{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #gList li small{opacity:.55;font-weight:500;white-space:nowrap}
@@ -96,6 +100,6 @@ body.focus-mode #mainCol{overflow:hidden}
 /* liste panelini kenarından sürükleyerek boyutlandırma */
 #lpResize{flex:none;width:7px;margin:0 -3px 0 -4px;position:relative;z-index:15;cursor:col-resize;touch-action:none;background:transparent;transition:background .2s}
 #lpResize:hover,#lpResize.drag{background:color-mix(in srgb,var(--ac) 55%,transparent)}
-#listPanel.closed + #lpResize,.view-phone #lpResize,body.focus-mode #lpResize{display:none}
+#listPanel.closed + #lpResize,body.focus-mode #lpResize{display:none}
 #wrap.dragging,#wrap.dragging *{user-select:none;cursor:col-resize!important}
 #wrap.dragging #listPanel{transition:none}

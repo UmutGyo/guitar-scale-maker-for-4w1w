@@ -121,7 +121,7 @@ function applyView(mode = viewPref) {
   document.body.classList.add("view-" + resolveView());
   $("bViewMenu").textContent = { auto: "👁️ Görünüm", phone: "📱 Telefon", tablet: "📟 Tablet", pc: "🖥️ PC" }[mode];
   document.querySelectorAll("#viewMenu button").forEach(b => b.classList.toggle("on", b.dataset.view === mode));
-  applyScale(); applyToolbar(); fire("viewchange");
+  applyScale(); applyListW(); applyToolbar(); fire("viewchange");
 }
 $("viewMenu").onclick = e => { const b = e.target.closest("button[data-view]"); if (b) { applyView(b.dataset.view); closeAll(); } };
 addEventListener("resize", () => { if (viewPref === "auto") applyView("auto"); });
@@ -186,21 +186,32 @@ function setList(open) { lp.classList.toggle("closed", !open); $("bList").classL
 $("bList").onclick = () => setList(lp.classList.contains("closed"));
 setList(resolveView() === "phone" ? false : localStorage["gam.list"] !== "0");   // telefonda liste kapalı başlar (klavyeyi örtmesin)
 
-/* ---------- liste panelini kenarından boyutlandırma ---------- */
+/* ---------- liste panelini kenarından boyutlandırma (PC/tablet ve telefon çekmecesi, ayrı kayıt) ---------- */
+const listKey = () => resolveView() === "phone" ? "gam.listWp" : "gam.listW";
+function setListW(w) {
+  const de = document.documentElement; w = Math.round(w) + "px";
+  if (resolveView() === "phone") de.style.setProperty("--phone-left-w", w);
+  else { de.style.setProperty("--left-w", w); de.style.setProperty("--tablet-left-w", w); }
+}
+function applyListW() {                                   // görünüm değişince o görünümün kayıtlı genişliğini uygula
+  ["--left-w", "--tablet-left-w", "--phone-left-w"].forEach(v => document.documentElement.style.removeProperty(v));
+  const w = +localStorage[listKey()]; if (w) setListW(Math.max(220, w));
+}
 {
-  const wrapEl = $("wrap"), grip = $("lpResize"), de = document.documentElement;
-  const setW = w => { de.style.setProperty("--left-w", Math.round(w) + "px"); de.style.setProperty("--tablet-left-w", Math.round(w) + "px"); };
-  const saved = +localStorage["gam.listW"]; if (saved) setW(Math.max(220, Math.min(560, saved)));
-  grip.addEventListener("pointerdown", e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add("drag"); wrapEl.classList.add("dragging"); });
+  const wrapEl = $("wrap"), grip = $("lpResize"); let cur = 0, lastTap = 0, moved = 0, sx = 0;
+  grip.addEventListener("pointerdown", e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add("drag"); wrapEl.classList.add("dragging"); moved = 0; sx = e.clientX; });
   grip.addEventListener("pointermove", e => {
     if (!grip.classList.contains("drag")) return;
-    const z = window.UIZ || 1, rc = wrapEl.getBoundingClientRect();
-    setW(Math.max(220, Math.min(560, rc.width / z * .6, (e.clientX - rc.left) / z)));
+    const z = window.UIZ || 1, rc = wrapEl.getBoundingClientRect(), max = resolveView() === "phone" ? rc.width / z * .92 : Math.min(560, rc.width / z * .6);
+    moved = Math.max(moved, Math.abs(e.clientX - sx)); cur = Math.max(220, Math.min(max, (e.clientX - rc.left) / z)); setListW(cur);
   });
-  const end = () => { if (!grip.classList.contains("drag")) return; grip.classList.remove("drag"); wrapEl.classList.remove("dragging");
-    localStorage["gam.listW"] = parseInt(de.style.getPropertyValue("--left-w")) || ""; };
+  const reset = () => { localStorage.removeItem(listKey()); applyListW(); };
+  const end = e => {
+    if (!grip.classList.contains("drag")) return; grip.classList.remove("drag"); wrapEl.classList.remove("dragging");
+    if (moved > 4) localStorage[listKey()] = Math.round(cur);
+    else if (e.type === "pointerup") { const t = performance.now(); if (t - lastTap < 350) reset(); lastTap = t; }   // çift dokunma: sıfırla
+  };
   grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
-  grip.addEventListener("dblclick", () => { de.style.removeProperty("--left-w"); de.style.removeProperty("--tablet-left-w"); localStorage.removeItem("gam.listW"); });
 }
 
 /* ---------- hata bildirimi ---------- */

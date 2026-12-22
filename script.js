@@ -26,7 +26,7 @@ const noteName = (m, oct) => NOTES[m % 12] + (oct ? Math.floor(m/12) - 1 : "");
 
 /* ---------- tahta verisi + geri al ---------- */
 class Board {
-  constructor() { this.notes = {}; this.rings = {}; this.brackets = []; this.undoS = []; this.redoS = []; }
+  constructor() { this.notes = {}; this.rings = {}; this.brackets = []; this.sel = new Set(); this.undoS = []; this.redoS = []; }
   snap() { return clone({ n: this.notes, r: this.rings, b: this.brackets }); }
   save() { this.undoS.push(this.snap()); if (this.undoS.length > 50) this.undoS.shift(); this.redoS = []; }
   restore(s) { this.notes = s.n; this.rings = s.r; this.brackets = s.b || []; }
@@ -34,7 +34,7 @@ class Board {
   redo() { if (this.redoS.length) { this.undoS.push(this.snap()); this.restore(this.redoS.pop()); } }
   has() { return Object.keys(this.notes).length + Object.keys(this.rings).length + this.brackets.length > 0; }
   data() { return clone({ notes: this.notes, rings: this.rings, brackets: this.brackets }); }
-  set(d, push) { if (push) this.save(); this.notes = clone(d.notes || {}); this.rings = clone(d.rings || {}); this.brackets = clone(d.brackets || []); }
+  set(d, push) { if (push) this.save(); this.notes = clone(d.notes || {}); this.rings = clone(d.rings || {}); this.brackets = clone(d.brackets || []); this.sel.clear(); }
   clear() { if (this.has()) { this.save(); this.notes = {}; this.rings = {}; this.brackets = []; } }
 }
 // Hücreye boyama moduna göre renk uygular: değer = [sol, sağ]
@@ -85,6 +85,14 @@ function drawBrackets(g, items, top) {
   });
 }
 
+const modNo = p => { const x = /\bmod\s*(\d+)/i.exec(p.label || ""); return x ? +x[1] : null; };
+function visibleBr(board) {
+  const all = board.brackets || [];
+  if (board.sel && ![...board.sel].some(n => all.some(p => modNo(p) === n))) board.sel.clear();
+  return board.sel?.size ? all.filter(p => board.sel.has(modNo(p))) : all;
+}
+const editing = () => !$("#brPanel").hidden && !document.body.classList.contains("focus-mode");
+
 function metrics(w, h, brH = 0) {
   const left = 16, labelW = 50, headH = 34, top = 12;
   const x0 = left + labelW, colW = (w - x0 - 16) / (NF + 1);
@@ -95,7 +103,7 @@ function metrics(w, h, brH = 0) {
 const center = (s, f, m) => ({ x: m.x0 + (f+.5)*m.colW, y: m.sTop + (s+.5)*m.rowH });
 
 function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1), size = null) {
-  const w = size ? size.w : cv.clientWidth, br = bracketLayout(board.brackets || [], w);
+  const w = size ? size.w : cv.clientWidth, shown = visibleBr(board), br = bracketLayout(shown, w);
   if (!size) cv.style.setProperty("--brh", br.h + "px");        // parantez varsa klavye alanı uzar
   const h = size ? size.h : cv.clientHeight;
   if (w < 200 || h < 100) return;                 // gizliyken (giriş ekranı) çizme
@@ -126,6 +134,7 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
   for (let s = 0; s < 6; s++) for (let f = 0; f <= NF; f++) {
     const key = s + "," + f, c = center(s, f, m), cell = board.notes[key], ring = board.rings[key];
     const hov = hover === key && board === B;
+    g.globalAlpha = board.sel?.size && !shown.some(p => f >= p.from && f <= p.to) ? .15 : 1;   // seçili mod dışı soluk
     const circle = () => { g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI*2); };
     if (ring) { g.strokeStyle = ring; g.lineWidth = 2.5; g.beginPath(); g.arc(c.x, c.y, r+3.6, 0, 7); g.stroke(); }
     else if (hov && S.mode === "ring" && !S.eraser) {
@@ -148,21 +157,27 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
     circle(); g.stroke();
     g.fillStyle = txt; g.fillText(noteName(OPEN[s] + f, S.oct), c.x, c.y + 1);
   }
-  drawBrackets(g, br.items, m.sTop + 6*m.rowH);
+  g.globalAlpha = 1;
+  const top = m.sTop + 6*m.rowH;
+  drawBrackets(g, br.items, top);
+  if (!size && board === B && editing()) br.items.forEach(({ p, x1, x2, row }) => [x1, x2].forEach(x => {   // tutamaçlar
+    g.beginPath(); g.arc(x, top + row*BR_ROW + 1, 5, 0, 7); g.fillStyle = T.fg; g.fill(); g.lineWidth = 2; g.strokeStyle = p.color; g.stroke();
+  }));
 }
-const redraw = () => { renderBrackets(); draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(cvCmp, C, null); };
+const redraw = () => { renderBrackets(); renderMods(); draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(cvCmp, C, null); };
 
 /* ---------- fare ---------- */
 function hit(e) {
   const rc = cvMain.getBoundingClientRect(), k = rc.width / (cvMain.clientWidth || rc.width) || 1;   // zoom düzeltmesi
-  const m = metrics(cvMain.clientWidth, cvMain.clientHeight, bracketLayout(B.brackets, cvMain.clientWidth).h), x = (e.clientX - rc.left) / k, y = (e.clientY - rc.top) / k;
+  const m = metrics(cvMain.clientWidth, cvMain.clientHeight, bracketLayout(visibleBr(B), cvMain.clientWidth).h), x = (e.clientX - rc.left) / k, y = (e.clientY - rc.top) / k;
   for (let s = 0; s < 6; s++) for (let f = 0; f <= NF; f++) {
     const c = center(s, f, m);
     if ((x-c.x)**2 + (y-c.y)**2 <= (m.r*1.22)**2) return s + "," + f;
   }
   return null;
 }
-cvMain.addEventListener("mousemove", e => { const k = hit(e); if (k !== S.hover) { S.hover = k; cvMain.style.cursor = k ? "pointer" : "default"; redraw(); } });
+cvMain.addEventListener("mousemove", e => { const k = hit(e); if (k !== S.hover) { S.hover = k; redraw(); }
+  const z = !k && grab(e); cvMain.style.cursor = k ? "pointer" : z ? (z.part === "move" ? "grab" : "ew-resize") : "default"; });
 cvMain.addEventListener("mouseleave", () => { S.hover = null; redraw(); });
 cvMain.addEventListener("contextmenu", e => e.preventDefault());
 cvMain.addEventListener("mousedown", e => {
@@ -177,6 +192,47 @@ cvMain.addEventListener("mousedown", e => {
   }
   persist(); redraw();
 });
+
+/* ---------- parantez sürükleme (yalnızca parantez paneli açıkken) ---------- */
+let drag = null;
+function grab(e) {
+  if (!editing()) return null;
+  const rc = cvMain.getBoundingClientRect(), k = rc.width / (cvMain.clientWidth || rc.width) || 1;
+  const x = (e.clientX - rc.left) / k, y = (e.clientY - rc.top) / k;
+  const br = bracketLayout(visibleBr(B), cvMain.clientWidth), m = metrics(cvMain.clientWidth, cvMain.clientHeight, br.h);
+  const tol = matchMedia("(pointer: coarse)").matches ? 18 : 9;
+  let best = null;
+  for (const it of br.items) {
+    const y0 = m.sTop + 6*m.rowH + it.row*BR_ROW;
+    if (y < y0 - 6 || y > y0 + BR_ROW - 1) continue;
+    const t = Math.min(tol, Math.max(8, (it.x2 - it.x1) / 3)), d1 = Math.abs(x - it.x1), d2 = Math.abs(x - it.x2);
+    const part = Math.min(d1, d2) <= t ? (d1 < d2 ? "from" : "to") : x > it.x1 && x < it.x2 ? "move" : null;
+    if (!part) continue;
+    const score = part === "move" ? 99 : Math.min(d1, d2);
+    if (!best || score < best.score) best = { p: it.p, part, score, x, k, colW: m.colW };
+  }
+  return best;
+}
+cvMain.addEventListener("pointerdown", e => {
+  const z = e.button === 0 && grab(e); if (!z) return;
+  e.preventDefault(); cvMain.setPointerCapture(e.pointerId);
+  drag = { ...z, start: e.clientX, from: z.p.from, to: z.p.to, saved: false };
+});
+cvMain.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const d = Math.round((e.clientX - drag.start) / drag.k / drag.colW), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  let { from, to } = drag;
+  if (drag.part === "from") from = clamp(from + d, 0, to);
+  else if (drag.part === "to") to = clamp(to + d, from, NF);
+  else { const s = clamp(d, -from, NF - to); from += s; to += s; }
+  if (from === drag.p.from && to === drag.p.to) return;
+  if (!drag.saved) { B.save(); drag.saved = true; }
+  drag.p.from = from; drag.p.to = to; redraw();
+});
+["pointerup", "pointercancel"].forEach(n => cvMain.addEventListener(n, () => { if (drag?.saved) persist(); drag = null; }));
+// dokunmatik: yalnızca parantezin üstünden başlayınca sayfa kaymaz, başka yerden kaydırılabilir
+cvMain.addEventListener("touchstart", e => { if (grab(e.touches[0])) e.preventDefault(); }, { passive: false });
+cvMain.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
 
 /* ---------- araçlar ---------- */
 function paintByName(map, clearPrev) {
@@ -233,11 +289,38 @@ function renderBrackets() {
     return row;
   }));
 }
-$("#brToggle").onclick = () => { $("#brPanel").hidden = !$("#brPanel").hidden; $("#brToggle").classList.toggle("on", !$("#brPanel").hidden); };
+$("#brToggle").onclick = () => { $("#brPanel").hidden = !$("#brPanel").hidden; $("#brToggle").classList.toggle("on", !$("#brPanel").hidden); redraw(); };
 $("#brAdd").onclick = () => brChange(() => {
+  B.sel.clear();
   const n = B.brackets.length, last = B.brackets[n-1];
   const from = last ? Math.min(last.to, NF - 3) : 5;
   B.brackets.push({ from, to: from + 3, label: "Mod " + (n+1), color: BR_COLORS[n % BR_COLORS.length] });
+});
+
+/* ---------- mod filtresi ---------- */
+const modUI = [[B, "#modBtn", "#modMenu"], [C, "#modBtn2", "#modMenu2"]], modSig = [];
+function renderMods() {
+  modUI.forEach(([board, btn, menu], i) => {
+    visibleBr(board);
+    const nums = [...new Set(board.brackets.map(modNo).filter(n => n !== null))].sort((a, b) => a - b);
+    const sig = nums + "|" + [...board.sel];
+    if (sig === modSig[i]) return; modSig[i] = sig;
+    $(btn).hidden = !nums.length;                      // "Mod N" parantezi yoksa düğme yer kaplamaz
+    if (!nums.length) $(menu).classList.remove("open");
+    const sel = [...board.sel].sort((a, b) => a - b);
+    $(btn).textContent = "🎼 Modlar" + (sel.length ? ": " + sel.map(n => "Mod " + n).join(", ") : "") + " ▾";
+    $(btn).classList.toggle("on", sel.length > 0);
+    $(menu).replaceChildren(...[null, ...nums].map(n => {
+      const b = Object.assign(document.createElement("button"), { textContent: n === null ? "Tümü" : "Mod " + n });
+      b.classList.toggle("on", n === null ? !sel.length : board.sel.has(n));
+      b.onclick = () => { if (n === null) board.sel.clear(); else board.sel.has(n) ? board.sel.delete(n) : board.sel.add(n); redraw(); };
+      return b;
+    }));
+  });
+}
+modUI.forEach(([, btn, menu]) => {
+  $(btn).onclick = e => { e.stopPropagation(); openMenu($(btn), $(menu)); };
+  $(menu).onclick = e => e.stopPropagation();
 });
 
 /* ---------- araç çubuğu ---------- */
@@ -250,16 +333,37 @@ COLORS.forEach(([c, n]) => {
 function setColor(c) {
   S.color = c.toUpperCase(); S.eraser = false;
   $("#eraser").textContent = "Silgi: Kapalı"; $("#eraser").classList.remove("danger");
-  document.querySelectorAll(".sw").forEach(b => b.classList.toggle("on", b.dataset.c === S.color));
+  document.querySelectorAll("#swatches .sw").forEach(b => b.classList.toggle("on", b.dataset.c === S.color));
+  $("#colorDot").style.background = S.color;
   persist(); redraw();
 }
 $("#customColor").oninput = e => setColor(e.target.value);
+function openMenu(btn, menu) {
+  const was = menu.classList.contains("open");
+  document.querySelectorAll(".dropdown-panel").forEach(p => p.classList.remove("open"));
+  if (was) return;
+  menu.classList.add("open");
+  const z = window.UIZ || 1, r = btn.getBoundingClientRect();
+  menu.style.right = "auto";
+  menu.style.left = Math.max(8, Math.min(r.left / z, innerWidth / z - menu.offsetWidth - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(r.bottom / z + 6, innerHeight / z - menu.offsetHeight - 8)) + "px";
+}
+[["#colorBtn", "#colorMenu"], ["#mode", "#modeMenu"]].forEach(([b, m]) => {
+  $(b).onclick = e => { e.stopPropagation(); openMenu($(b), $(m)); };
+  $(m).onclick = e => e.stopPropagation();
+});
+MODES.forEach(([id, name]) => {
+  const b = Object.assign(document.createElement("button"), { textContent: name });
+  b.dataset.m = id;
+  b.onclick = () => { setMode(id); persist(); redraw(); $("#modeMenu").classList.remove("open"); };
+  $("#modeMenu").append(b);
+});
 function setMode(m) {
   S.mode = m;
-  $("#mode").textContent = "Mod: " + MODES.find(x => x[0] === m)[1];
+  $("#mode").textContent = "Mod: " + MODES.find(x => x[0] === m)[1] + " ▾";
+  document.querySelectorAll("#modeMenu button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
   $("#mode").classList.toggle("on", m !== "split");
 }
-$("#mode").onclick = () => { setMode(MODES[(MODES.findIndex(x => x[0] === S.mode) + 1) % 4][0]); persist(); redraw(); };
 $("#eraser").onclick = () => {
   S.eraser = !S.eraser;
   $("#eraser").textContent = "Silgi: " + (S.eraser ? "AÇIK" : "Kapalı");

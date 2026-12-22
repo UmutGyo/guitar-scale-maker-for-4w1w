@@ -6,6 +6,12 @@
 .sw:hover{transform:scale(1.15)}
 .custom{display:inline-flex;align-items:center;position:relative;overflow:hidden;padding:5px 10px;border:1px solid var(--bd);border-radius:var(--r-sm,8px);background:var(--sec);cursor:pointer;font-weight:600}
 .custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+#colorDot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--fg);margin-right:6px;vertical-align:-2px}
+#swatches{display:grid;grid-template-columns:repeat(7,30px);gap:8px;justify-content:center}
+#swatches .sw{width:30px;height:30px}
+#colorMenu .custom{justify-content:center;min-height:36px}
+.mod-btn{align-self:flex-start;flex:none}
+.mod-btn[hidden]{display:none}
 .sep{width:1px;height:22px;background:var(--bd);margin:0 4px}
 .chk{display:flex;gap:6px;align-items:center;cursor:pointer}
 .chk input{width:auto}

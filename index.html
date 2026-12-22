@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gitar Gam Stüdyosu</title>
 <link rel="stylesheet" href="style.css?v=11">
-<link rel="stylesheet" href="scale.css?v=12">
+<link rel="stylesheet" href="scale.css?v=13">
 </head>
 <body>
 <div id="login">
@@ -70,8 +70,7 @@
   <div class="title-strip"><div id="title"><span id="capMain"></span></div></div>
 
   <div class="bar" id="tools">
-    <span>Renkler:</span><span id="swatches"></span>
-    <label class="custom" title="Özel renk">Özel<input type="color" id="customColor" value="#ff2a2a"></label>
+    <button id="colorBtn" title="Renk seç"><span id="colorDot"></span>Renkler ▾</button>
     <i class="sep"></i>
     <button id="mode">Mod: Yarım Boya</button>
     <button id="eraser">Silgi: Kapalı</button>
@@ -95,9 +94,10 @@
   </div>
 
   <main id="stage">
+    <button id="modBtn" class="mod-btn" hidden></button>
     <div class="board"><canvas id="fb"></canvas></div>
     <div id="cmpBox" hidden>
-      <div class="bar"><b class="grow" id="capCmp"></b><button id="cmpClose" class="mini-btn">Karşılaştırmayı Kapat</button></div>
+      <div class="bar"><b class="grow" id="capCmp"></b><button id="modBtn2" class="mini-btn" hidden></button><button id="cmpClose" class="mini-btn">Karşılaştırmayı Kapat</button></div>
       <div class="board"><canvas id="fb2"></canvas></div>
     </div>
     <p class="hint">Sol tık: boya • Sağ tık: tek notayı sil • Ctrl+Z / Ctrl+Y: geri al / ileri al</p>
@@ -106,6 +106,13 @@
   </div>
 </div>
 
+<div id="colorMenu" class="dropdown-panel">
+  <div id="swatches"></div>
+  <label class="custom" title="Özel renk">Özel renk seç<input type="color" id="customColor" value="#ff2a2a"></label>
+</div>
+<div id="modeMenu" class="dropdown-panel"></div>
+<div id="modMenu" class="dropdown-panel"></div>
+<div id="modMenu2" class="dropdown-panel"></div>
 <div id="viewMenu" class="dropdown-panel">
   <button data-view="auto">🔄 Otomatik Algıla</button>
   <button data-view="phone">📱 Telefon Görünümü</button>
@@ -164,8 +171,8 @@
 </dialog>
 
 <script src="ui.js?v=11"></script>
-<script src="script.js?v=12"></script>
-<script src="png.js?v=12"></script>
+<script src="script.js?v=13"></script>
+<script src="png.js?v=13"></script>
 <script type="module" src="cloud.js?v=11"></script>
 </body>
 </html>

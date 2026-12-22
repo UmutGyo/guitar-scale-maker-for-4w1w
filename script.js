@@ -265,7 +265,7 @@ function shiftNotes(off, newCol, keep) {
 }
 
 /* ---------- parantez paneli ---------- */
-const BR_COLORS = ["#00E5FF", "#84CC16", "#FF7A00", "#D946EF", "#2563EB", "#FF007F"];
+const BR_COLORS = ["#EF2B2B", "#2563EB", "#16A34A", "#FF8A00", "#C026D3"];   // 6. modda başa döner
 let brSig = null;
 function brChange(fn) { B.save(); fn(); persist(); redraw(); }
 function renderBrackets() {

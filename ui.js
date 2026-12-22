@@ -109,7 +109,6 @@ document.addEventListener("keydown", e => {
   if (document.querySelector("dialog[open]")) return;
   const foc = document.body.classList.contains("focus-mode");
   if (e.key === "Escape" && foc) setFocus(false);
-  else if (e.key === "5" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches?.("input,textarea,select,[contenteditable]")) setFocus(!foc);
 });
 
 /* ---------- cihaz görünümü ---------- */
@@ -130,6 +129,7 @@ addEventListener("resize", () => { if (viewPref === "auto") applyView("auto"); }
 const TB = [
   { id: "bList", label: "☰ Liste" }, { id: "bTuner", label: "🎙️ Akort" }, { id: "bBugs", label: "🐞 Hata Bildir" },
   { id: "bNb", label: "📒 Çalışma Defteri" }, { id: "bTheme", label: "🎨 Tema" }, { id: "bScale", label: "🔍 Boyut" }, { id: "bFocus", label: "🎯 Odak" },
+  { id: "bKeys", label: "⌨️ Kısayollar" },
   { id: "bViewMenu", label: "👁️ Görünüm", locked: true }, { id: "bToolbarCfg", label: "🎛️ Sırala / Gizle", locked: true }, { id: "bOut", label: "🚪 Çıkış" }, { id: "bFull", label: "⛶ Tam Ekran" }
 ];
 let tbPrefs = ls("gam.toolbarPrefs", {});

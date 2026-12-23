@@ -26,16 +26,16 @@ const noteName = (m, oct) => NOTES[m % 12] + (oct ? Math.floor(m/12) - 1 : "");
 
 /* ---------- tahta verisi + geri al ---------- */
 class Board {
-  constructor() { this.notes = {}; this.rings = {}; this.brackets = []; this.sel = new Set(); this.undoS = []; this.redoS = []; }
-  snap() { return clone({ n: this.notes, r: this.rings, b: this.brackets }); }
+  constructor() { this.notes = {}; this.rings = {}; this.brackets = []; this.diags = []; this.sel = new Set(); this.dsel = new Set(); this.rec = null; this.undoS = []; this.redoS = []; }
+  snap() { return clone({ n: this.notes, r: this.rings, b: this.brackets, d: this.diags }); }
   save() { this.undoS.push(this.snap()); if (this.undoS.length > 50) this.undoS.shift(); this.redoS = []; }
-  restore(s) { this.notes = s.n; this.rings = s.r; this.brackets = s.b || []; }
+  restore(s) { this.notes = s.n; this.rings = s.r; this.brackets = s.b || []; this.diags = s.d || []; }
   undo() { if (this.undoS.length) { this.redoS.push(this.snap()); this.restore(this.undoS.pop()); } }
   redo() { if (this.redoS.length) { this.undoS.push(this.snap()); this.restore(this.redoS.pop()); } }
-  has() { return Object.keys(this.notes).length + Object.keys(this.rings).length + this.brackets.length > 0; }
-  data() { return clone({ notes: this.notes, rings: this.rings, brackets: this.brackets }); }
-  set(d, push) { if (push) this.save(); this.notes = clone(d.notes || {}); this.rings = clone(d.rings || {}); this.brackets = clone(d.brackets || []); this.sel.clear(); }
-  clear() { if (this.has()) { this.save(); this.notes = {}; this.rings = {}; this.brackets = []; } }
+  has() { return Object.keys(this.notes).length + Object.keys(this.rings).length + this.brackets.length + this.diags.length > 0; }
+  data() { return clone({ notes: this.notes, rings: this.rings, brackets: this.brackets, diags: this.diags }); }
+  set(d, push) { if (push) this.save(); this.notes = clone(d.notes || {}); this.rings = clone(d.rings || {}); this.brackets = clone(d.brackets || []); this.diags = clone(d.diags || []); this.sel.clear(); this.dsel.clear(); this.rec = null; }
+  clear() { if (this.has()) { this.save(); this.notes = {}; this.rings = {}; this.brackets = []; this.diags = []; this.dsel.clear(); } this.rec = null; }
 }
 // Hücreye boyama moduna göre renk uygular: değer = [sol, sağ]
 function applyColor(target, key, col, mode) {
@@ -91,6 +91,12 @@ function visibleBr(board) {
   if (board.sel && ![...board.sel].some(n => all.some(p => modNo(p) === n))) board.sel.clear();
   return board.sel?.size ? all.filter(p => board.sel.has(modNo(p))) : all;
 }
+// Diagonal filtresi: seçili Diagonal'lerin notaları (silinmiş numaralar seçimden düşer)
+function diagKeys(board) {
+  const all = board.diags || [];
+  board.dsel?.forEach(n => { if (!all.some(d => d.n === n)) board.dsel.delete(n); });
+  return new Set(all.filter(d => board.dsel?.has(d.n)).flatMap(d => d.cells));
+}
 const editing = () => !$("#brPanel").hidden && !document.body.classList.contains("focus-mode");
 
 function metrics(w, h, brH = 0) {
@@ -130,11 +136,15 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
   g.fillStyle = rgba(T.fg, .6);
   INLAY.forEach(f => { g.beginPath(); g.arc(m.x0 + (f+.5)*m.colW, m.sTop + 3*m.rowH, Math.min(r*.6, 11), 0, 7); g.fill(); });
 
+  const dk = diagKeys(board), rec = board.rec;
   g.font = font(Math.max(9, Math.round(r*.7)));
   for (let s = 0; s < 6; s++) for (let f = 0; f <= NF; f++) {
     const key = s + "," + f, c = center(s, f, m), cell = board.notes[key], ring = board.rings[key];
     const hov = hover === key && board === B;
-    g.globalAlpha = board.sel?.size && !shown.some(p => f >= p.from && f <= p.to) ? .15 : 1;   // seçili mod dışı soluk
+    // Kayıt sırasında her şey net; filtrede seçili mod veya Diagonal dışı soluk
+    const inMod = board.sel?.size && shown.some(p => f >= p.from && f <= p.to);
+    const mark = rec ? rec.includes(key) : dk.has(key);
+    g.globalAlpha = !rec && (board.sel?.size || board.dsel?.size) && !inMod && !mark ? .15 : 1;
     const circle = () => { g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI*2); };
     if (ring) { g.strokeStyle = ring; g.lineWidth = 2.5; g.beginPath(); g.arc(c.x, c.y, r+3.6, 0, 7); g.stroke(); }
     else if (hov && S.mode === "ring" && !S.eraser) {
@@ -156,6 +166,14 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
     g.strokeStyle = hov && (S.eraser || S.mode !== "ring") ? (S.eraser ? "#EF4444" : S.color) : border;
     circle(); g.stroke();
     g.fillStyle = txt; g.fillText(noteName(OPEN[s] + f, S.oct), c.x, c.y + 1);
+    if (mark) {                                              // Diagonal notası: kalın çerçeve
+      g.strokeStyle = T.fg; g.lineWidth = 3; g.beginPath(); g.arc(c.x, c.y, r + 1.5, 0, 7); g.stroke();
+      if (rec) {                                             // kayıt sırasında sıra numarası
+        const bx = c.x + r*.8, by = c.y - r*.8;
+        g.fillStyle = T.fg; g.beginPath(); g.arc(bx, by, Math.max(7, r*.42), 0, 7); g.fill();
+        g.fillStyle = T.inp; g.fillText(rec.indexOf(key) + 1, bx, by + 1);
+      }
+    }
   }
   g.globalAlpha = 1;
   const top = m.sTop + 6*m.rowH;
@@ -164,7 +182,7 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
     g.beginPath(); g.arc(x, top + row*BR_ROW + 1, 5, 0, 7); g.fillStyle = T.fg; g.fill(); g.lineWidth = 2; g.strokeStyle = p.color; g.stroke();
   }));
 }
-const redraw = () => { renderBrackets(); renderMods(); draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(cvCmp, C, null); };
+const redraw = () => { renderBrackets(); renderMods(); renderDiags(); draw(cvMain, B, S.hover); if (!$("#cmpBox").hidden) draw(cvCmp, C, null); };
 
 /* ---------- fare ---------- */
 function hit(e) {
@@ -182,6 +200,11 @@ cvMain.addEventListener("mouseleave", () => { S.hover = null; redraw(); });
 cvMain.addEventListener("contextmenu", e => e.preventDefault());
 cvMain.addEventListener("mousedown", e => {
   const k = hit(e); if (!k) return;
+  if (B.rec) {                                               // Diagonal seçimi: boyama yapılmaz
+    const i = B.rec.indexOf(k);
+    if (i >= 0) B.rec.splice(i, 1); else if (e.button === 0) B.rec.push(k);
+    return redraw();
+  }
   if (e.button === 2 || (e.button === 0 && S.eraser)) {
     if (e.button === 2 && S.mode === "ring" && !S.eraser && B.rings[k]) { B.save(); delete B.rings[k]; }
     else if (B.notes[k] || B.rings[k]) { B.save(); delete B.notes[k]; delete B.rings[k]; }
@@ -237,7 +260,7 @@ cvMain.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { p
 /* ---------- araçlar ---------- */
 function paintByName(map, clearPrev) {
   B.save();
-  if (clearPrev) { B.notes = {}; B.rings = {}; B.brackets = []; }
+  if (clearPrev) { B.notes = {}; B.rings = {}; B.brackets = []; B.diags = []; }
   OPEN.forEach((open, s) => { for (let f = 0; f <= NF; f++) {
     const col = map[NOTES[(open + f) % 12]];
     if (!col) continue;
@@ -260,6 +283,8 @@ function shiftNotes(off, newCol, keep) {
     if (t >= 0 && t <= NF) rings[s + "," + t] = v;
   }
   B.notes = notes; B.rings = rings;
+  if (!keep) B.diags = B.diags.map(d => ({ n: d.n, cells: d.cells.map(k => k.split(",").map(Number))
+    .filter(([, f]) => f + off >= 0 && f + off <= NF).map(([s, f]) => s + "," + (f + off)) })).filter(d => d.cells.length);
   if (!keep) B.brackets = B.brackets.map(p => ({ ...p, from: p.from + off, to: p.to + off }))
     .filter(p => p.to >= 0 && p.from <= NF).map(p => ({ ...p, from: Math.max(0, p.from), to: Math.min(NF, p.to) }));
 }
@@ -319,6 +344,60 @@ function renderMods() {
   });
 }
 modUI.forEach(([, btn, menu]) => {
+  $(btn).onclick = e => { e.stopPropagation(); openMenu($(btn), $(menu)); };
+  $(menu).onclick = e => e.stopPropagation();
+});
+
+/* ---------- Diagonal: kayıt + filtre ---------- */
+function toggleDiagRec() {
+  if (!B.rec) {
+    B.rec = []; B.sel.clear(); B.dsel.clear();
+    window.showToast?.("Notaları sırayla seç, sonra butona tekrar bas");
+  } else {
+    const cells = B.rec; B.rec = null;
+    if (cells.length) {
+      B.save();
+      const n = Math.max(0, ...B.diags.map(d => d.n)) + 1;
+      B.diags.push({ n, cells }); persist();
+      window.showToast?.(`Diagonal ${n} kaydedildi`);
+    }
+  }
+  redraw();
+}
+$("#diagBtn").onclick = toggleDiagRec;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && B.rec) { B.rec = null; redraw(); } });
+
+const diagUI = [[B, "#dgBtn", "#dgMenu"], [C, "#dgBtn2", "#dgMenu2"]], dgSig = [];
+function renderDiags() {
+  $("#diagBtn").textContent = B.rec ? `✔ Diagonal Kaydet (${B.rec.length})` : "↗ Diagonal";
+  $("#diagBtn").classList.toggle("on", !!B.rec);
+  diagUI.forEach(([board, btn, menu], i) => {
+    diagKeys(board);
+    const nums = board.diags.map(d => d.n), sel = [...board.dsel].sort((a, b) => a - b);
+    const sig = nums + "|" + sel;
+    if (sig === dgSig[i]) return; dgSig[i] = sig;
+    $(btn).hidden = !nums.length;
+    if (!nums.length) $(menu).classList.remove("open");
+    $(btn).textContent = "↗ Diagonaller" + (sel.length ? ": " + sel.join(", ") : "") + " ▾";
+    $(btn).classList.toggle("on", sel.length > 0);
+    const item = (text, on, fn) => {
+      const b = Object.assign(document.createElement("button"), { textContent: text });
+      b.classList.toggle("on", on); b.onclick = () => { board.rec = null; fn(); redraw(); };
+      return b;
+    };
+    $(menu).replaceChildren(item("Tümü", !sel.length, () => board.dsel.clear()), ...nums.map(n => {
+      const row = document.createElement("div"); row.className = "row";
+      const pick = item("Diagonal " + n, board.dsel.has(n), () => board.dsel.has(n) ? board.dsel.delete(n) : board.dsel.add(n));
+      pick.classList.add("grow"); row.append(pick);
+      if (board === B) row.append(item("✕", false, () => {
+        if (!confirm(`Diagonal ${n} silinsin mi?`)) return;
+        B.save(); B.diags = B.diags.filter(d => d.n !== n); persist();
+      }));
+      return row;
+    }));
+  });
+}
+diagUI.forEach(([, btn, menu]) => {
   $(btn).onclick = e => { e.stopPropagation(); openMenu($(btn), $(menu)); };
   $(menu).onclick = e => e.stopPropagation();
 });

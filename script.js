@@ -89,13 +89,28 @@ const modNo = p => { const x = /\bmod\s*(\d+)/i.exec(p.label || ""); return x ? 
 function visibleBr(board) {
   const all = board.brackets || [];
   if (board.sel && ![...board.sel].some(n => all.some(p => modNo(p) === n))) board.sel.clear();
-  return board.sel?.size ? all.filter(p => board.sel.has(modNo(p))) : all;
+  if (board.sel?.size) return all.filter(p => board.sel.has(modNo(p)));
+  return board.dsel?.size ? [] : all;                        // yalnız Diagonal seçiliyse parantezler gizli
 }
 // Diagonal filtresi: seçili Diagonal'lerin notaları (silinmiş numaralar seçimden düşer)
 function diagKeys(board) {
   const all = board.diags || [];
   board.dsel?.forEach(n => { if (!all.some(d => d.n === n)) board.dsel.delete(n); });
   return new Set(all.filter(d => board.dsel?.has(d.n)).flatMap(d => d.cells));
+}
+// Ardışık Diagonal notaları arasına, dairelere değmeyen küçük oklar
+function drawArrows(g, paths, m) {
+  const gap = m.r*.82 + 3.5;                                  // daire + çerçeve payı
+  g.strokeStyle = g.fillStyle = T.fg; g.lineWidth = 2; g.lineCap = "round";
+  paths.forEach(cells => cells.slice(1).forEach((key, i) => {
+    const [a, b] = [cells[i], key].map(k => center(...k.split(",").map(Number), m));
+    const len = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x)/len, uy = (b.y - a.y)/len;
+    const free = len - 2*gap, head = Math.max(4, Math.min(7, free));
+    const x1 = a.x + ux*gap, y1 = a.y + uy*gap, x2 = b.x - ux*gap, y2 = b.y - uy*gap;
+    const bx = x2 - ux*head, by = y2 - uy*head;
+    if (free > head) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(bx, by); g.stroke(); }
+    g.beginPath(); g.moveTo(x2, y2); g.lineTo(bx - uy*head*.6, by + ux*head*.6); g.lineTo(bx + uy*head*.6, by - ux*head*.6); g.fill();
+  }));
 }
 const editing = () => !$("#brPanel").hidden && !document.body.classList.contains("focus-mode");
 
@@ -145,7 +160,8 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
     const inMod = board.sel?.size && shown.some(p => f >= p.from && f <= p.to);
     const mark = rec ? rec.includes(key) : dk.has(key);
     g.globalAlpha = !rec && (board.sel?.size || board.dsel?.size) && !inMod && !mark ? .15 : 1;
-    const circle = () => { g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI*2); };
+    const cr = mark ? r*.82 : r;                                // oklara yer açmak için biraz küçük
+    const circle = () => { g.beginPath(); g.arc(c.x, c.y, cr, 0, Math.PI*2); };
     if (ring) { g.strokeStyle = ring; g.lineWidth = 2.5; g.beginPath(); g.arc(c.x, c.y, r+3.6, 0, 7); g.stroke(); }
     else if (hov && S.mode === "ring" && !S.eraser) {
       g.strokeStyle = S.color + "AA"; g.lineWidth = 2; g.setLineDash([4,3]);
@@ -156,8 +172,8 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
       const [l, rr] = cell;
       if (l === rr) { g.fillStyle = l; circle(); g.fill(); txt = textOn(l); border = l; }
       else {
-        g.fillStyle = l; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, r, Math.PI/2, Math.PI*1.5); g.fill();
-        g.fillStyle = rr; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, r, -Math.PI/2, Math.PI/2); g.fill();
+        g.fillStyle = l; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, cr, Math.PI/2, Math.PI*1.5); g.fill();
+        g.fillStyle = rr; g.beginPath(); g.moveTo(c.x, c.y); g.arc(c.x, c.y, cr, -Math.PI/2, Math.PI/2); g.fill();
         txt = textOn(l, rr); border = T.fg;
       }
       bw = 1.6;
@@ -167,7 +183,7 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
     circle(); g.stroke();
     g.fillStyle = txt; g.fillText(noteName(OPEN[s] + f, S.oct), c.x, c.y + 1);
     if (mark) {                                              // Diagonal notası: kalın çerçeve
-      g.strokeStyle = T.fg; g.lineWidth = 3; g.beginPath(); g.arc(c.x, c.y, r + 1.5, 0, 7); g.stroke();
+      g.strokeStyle = T.fg; g.lineWidth = 3; g.beginPath(); g.arc(c.x, c.y, cr + 1.5, 0, 7); g.stroke();
       if (rec) {                                             // kayıt sırasında sıra numarası
         const bx = c.x + r*.8, by = c.y - r*.8;
         g.fillStyle = T.fg; g.beginPath(); g.arc(bx, by, Math.max(7, r*.42), 0, 7); g.fill();
@@ -176,6 +192,7 @@ function draw(cv, board, hover, dpr = (devicePixelRatio || 1) * (window.UIZ || 1
     }
   }
   g.globalAlpha = 1;
+  drawArrows(g, rec ? [rec] : (board.diags || []).filter(d => board.dsel?.has(d.n)).map(d => d.cells), m);
   const top = m.sTop + 6*m.rowH;
   drawBrackets(g, br.items, top);
   if (!size && board === B && editing()) br.items.forEach(({ p, x1, x2, row }) => [x1, x2].forEach(x => {   // tutamaçlar

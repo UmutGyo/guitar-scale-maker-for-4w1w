@@ -114,3 +114,29 @@ body.focus-mode #mainCol{overflow:hidden}
 #listPanel.closed + #lpResize,body.focus-mode #lpResize{display:none}
 #wrap.dragging,#wrap.dragging *{user-select:none;cursor:col-resize!important}
 #wrap.dragging #listPanel{transition:none}
+
+/* Modlar + Diagonaller tek satırda */
+.filters{display:flex;gap:6px;flex:none}
+.filters:not(:has(button:not([hidden]))){display:none}
+
+/* ---------- mobil: kompakt arayüz (dik ve yatay telefon) ---------- */
+@media (max-width:720px), (pointer:coarse) and (max-height:600px){
+  body #tools{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;gap:4px;padding:4px 6px;scrollbar-width:none}
+  body #tools::-webkit-scrollbar{display:none}
+  body #tools>*{flex:none;white-space:nowrap}
+  body #tools button,body .filters button{min-height:30px;padding:3px 9px;font-size:12px}
+  body #tools .chk{font-size:12px}
+  body .title-strip{padding-block:1px;min-height:0}
+  body #title{font-size:13px}
+  body #stage{padding:5px;gap:5px}
+  body .hint{display:none}
+  body:not(.focus-mode) canvas{height:calc(clamp(180px,100dvh / var(--uiz,1) - 200px,270px) + var(--brh,0px))}
+  /* odak: boş kalan yüksekliği klavyeye ver; parantez payı telleri sıkıştırmasın */
+  body.focus-mode canvas{height:min(calc(var(--fw) / 2.4 + var(--brh,0px)),calc((100dvh / var(--uiz,1) - 52px) / var(--nb,1) - 6px))}
+  body.focus-mode #stage{padding:6px;gap:6px;justify-content:safe center}
+  body.focus-mode .board{flex:none}
+  body.focus-mode .filters{padding-right:70px}
+}
+@media (max-width:720px) and (orientation:portrait){
+  body.focus-mode canvas{height:min(calc(var(--fw) / 2 + var(--brh,0px)),calc((100dvh / var(--uiz,1) - 52px) / var(--nb,1) - 6px))}
+}

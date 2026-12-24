@@ -140,3 +140,32 @@ body.focus-mode #mainCol{overflow:hidden}
 @media (max-width:720px) and (orientation:portrait){
   body.focus-mode canvas{height:min(calc(var(--fw) / 2 + var(--brh,0px)),calc((100dvh / var(--uiz,1) - 52px) / var(--nb,1) - 6px))}
 }
+
+/* ---------- tablet: kompakt araç çubuğu ---------- */
+body.view-tablet #tools{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;gap:4px;padding:4px 6px;scrollbar-width:none}
+body.view-tablet #tools>*{flex:none;white-space:nowrap}
+body.view-tablet #tools button{min-height:32px;padding:4px 9px;font-size:12px}
+body.view-tablet .title-strip{padding-block:1px;min-height:0}
+
+/* ---------- karşılaştırma (tablet + telefon): iki klavye ekrana birlikte sığar ---------- */
+body:is(.view-tablet,.view-phone):has(#cmpBox:not([hidden])){
+  #stage{padding:6px;gap:6px}
+  .filters,#cmpBox>.bar{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;min-height:30px;padding:0;margin:0;border:0;background:none}
+  #cmpBox>.bar button,.filters button{min-height:28px;padding:2px 8px;font-size:12px}
+  #capCmp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  #cmpBox{display:flex;flex-direction:column;gap:6px}
+  #cmpBox[hidden]{display:none}
+  .board{flex:none}
+  .hint{display:none}
+  canvas{height:calc(clamp(150px,(100dvh / var(--uiz,1) - 285px) / 2,300px) + var(--brh,0px))}
+}
+/* odak + karşılaştırma: gam adları ve mod/diagonal filtreleri görünür kalır */
+body.focus-mode:is(.view-tablet,.view-phone):has(#cmpBox:not([hidden])){
+  .title-strip{max-height:30px;opacity:1;visibility:visible;padding:2px 0 0;pointer-events:auto}
+  #cmpBox>.bar{max-height:40px;opacity:1;visibility:visible;overflow:visible;pointer-events:auto}
+  #cmpClose{display:none}
+  #stage{padding:4px 6px;gap:4px;justify-content:safe center}
+  #cmpBox{gap:4px}
+  .filters{padding-right:70px}
+  canvas{height:max(130px,min(calc(var(--fw) / 2.6 + var(--brh,0px)),calc((100dvh / var(--uiz,1) - 106px) / 2)))}
+}
